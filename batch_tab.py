@@ -19,18 +19,19 @@ from typing import Optional
 from tkinterdnd2 import DND_FILES
 
 import merger
+from i18n import _
 from ui_common import DragReorderMixin, DropZone, human_size, row_tag, style_tree
 
 
 class BatchTab(DragReorderMixin, ttk.Frame):
     KEY = ""
     EXTS: tuple = (".pdf",)
-    DROP_TEXT = "PDF dosyalarını buraya sürükleyin\n(veya tıklayıp seçin)"
-    RUN_TEXT = "Başlat"
+    DROP_TEXT = _("PDF dosyalarını buraya sürükleyin\n(veya tıklayıp seçin)")
+    RUN_TEXT = _("Başlat")
     ASK_PDF = True  # girişler PDF: sayfa sayısını oku, şifreliyse sor
     TREE_ROWS = 4
     DROP_HEIGHT = 96
-    OUT_HINT = "Boş bırakırsanız çıktı, kaynak dosyanın yanına kaydedilir."
+    OUT_HINT = _("Boş bırakırsanız çıktı, kaynak dosyanın yanına kaydedilir.")
     INFO_HEAD = None  # bilgi sütunu başlığı (None: PDF ise "Sayfa")
     INFO_WIDTH = 70
 
@@ -76,10 +77,10 @@ class BatchTab(DragReorderMixin, ttk.Frame):
         cols = ("no", "name", "size", "pages")
         self.tree = ttk.Treeview(mid, columns=cols, show="headings", selectmode="extended",
                                  height=self.TREE_ROWS)
-        for c, t, w, a in [("no", "#", 44, "center"), ("name", "Dosya", 420, "w"),
-                           ("size", "Boyut", 90, "e"),
+        for c, t, w, a in [("no", "#", 44, "center"), ("name", _("Dosya"), 420, "w"),
+                           ("size", _("Boyut"), 90, "e"),
                            ("pages", self.INFO_HEAD if self.INFO_HEAD is not None
-                            else ("Sayfa" if self.ASK_PDF else ""), self.INFO_WIDTH, "center")]:
+                            else (_("Sayfa") if self.ASK_PDF else ""), self.INFO_WIDTH, "center")]:
             self.tree.heading(c, text=t, anchor=a)
             self.tree.column(c, width=w, anchor=a, stretch=(c == "name"))
         sb = ttk.Scrollbar(mid, orient="vertical", command=self.tree.yview)
@@ -90,9 +91,9 @@ class BatchTab(DragReorderMixin, ttk.Frame):
 
         side = ttk.Frame(mid)
         side.pack(side="left", fill="y", padx=(12, 0))
-        for text, cmd in [("＋  Dosya Ekle", self.add_files), ("▲  Yukarı", lambda: self.move(-1)),
-                          ("▼  Aşağı", lambda: self.move(1)), ("✕  Sil", self.remove_selected),
-                          ("Temizle", self.clear)]:
+        for text, cmd in [(_("＋  Dosya Ekle"), self.add_files), (_("▲  Yukarı"), lambda: self.move(-1)),
+                          (_("▼  Aşağı"), lambda: self.move(1)), (_("✕  Sil"), self.remove_selected),
+                          (_("Temizle"), self.clear)]:
             ttk.Button(side, text=text, command=cmd, width=13).pack(fill="x", pady=2)
 
         self.opts = ttk.Frame(self)
@@ -101,10 +102,10 @@ class BatchTab(DragReorderMixin, ttk.Frame):
 
         out = ttk.Frame(self)
         out.pack(fill="x", pady=(10, 0))
-        ttk.Label(out, text="Kayıt klasörü", style="Section.TLabel").pack(side="left")
+        ttk.Label(out, text=_("Kayıt klasörü"), style="Section.TLabel").pack(side="left")
         ttk.Entry(out, textvariable=self.out_dir).pack(side="left", fill="x", expand=True, padx=10)
-        ttk.Button(out, text="Seç…", command=self._pick_out).pack(side="left")
-        ttk.Button(out, text="Sıfırla", command=lambda: self.out_dir.set("")).pack(side="left", padx=(6, 0))
+        ttk.Button(out, text=_("Seç…"), command=self._pick_out).pack(side="left")
+        ttk.Button(out, text=_("Sıfırla"), command=lambda: self.out_dir.set("")).pack(side="left", padx=(6, 0))
         ttk.Label(self, text=self.OUT_HINT, style="Muted.TLabel").pack(anchor="w", pady=(3, 0))
 
         bottom = ttk.Frame(self)
@@ -135,7 +136,7 @@ class BatchTab(DragReorderMixin, ttk.Frame):
     def add_files(self):
         pat = " ".join("*" + e for e in self.EXTS)
         paths = filedialog.askopenfilenames(
-            title="Dosya seç", filetypes=[("Desteklenen dosyalar", pat), ("Tümü", "*.*")])
+            title=_("Dosya seç"), filetypes=[(_("Desteklenen dosyalar"), pat), (_("Tümü"), "*.*")])
         self.add_paths(paths)
 
     def add_paths(self, paths):
@@ -152,7 +153,7 @@ class BatchTab(DragReorderMixin, ttk.Frame):
             if p.lower().endswith(self.EXTS):
                 self._try_add(p)
         if skipped:
-            messagebox.showwarning("Bu araca uymuyor", "Atlandı:\n" + "\n".join(skipped))
+            messagebox.showwarning(_("Bu araca uymuyor"), _("Atlandı:") + "\n" + "\n".join(skipped))
         self._refresh()
 
     def _try_add(self, path: str):
@@ -164,12 +165,12 @@ class BatchTab(DragReorderMixin, ttk.Frame):
                     total = merger.page_count(path, pw)
                     break
                 except merger.PasswordRequired:
-                    pw = simpledialog.askstring("Şifreli PDF", f"'{Path(path).name}' için şifre:",
+                    pw = simpledialog.askstring(_("Şifreli PDF"), _("'{name}' için şifre:").format(name=Path(path).name),
                                                 show="*", parent=self)
                     if pw is None:
                         return
                 except merger.MergeError as e:
-                    messagebox.showerror("Hata", str(e))
+                    messagebox.showerror(_("Hata"), str(e))
                     return
             if pw:
                 self.passwords[path] = pw
@@ -193,7 +194,7 @@ class BatchTab(DragReorderMixin, ttk.Frame):
         if keep:
             self.tree.selection_set([str(i) for i in keep if i < len(self.items)])
         if not self.busy:
-            self.status.set(f"{len(self.items)} dosya" if self.items else "Başlamak için dosya ekleyin.")
+            self.status.set(_("{n} dosya").format(n=len(self.items)) if self.items else _("Başlamak için dosya ekleyin."))
 
     def _selected(self):
         return sorted(int(i) for i in self.tree.selection())
@@ -216,7 +217,7 @@ class BatchTab(DragReorderMixin, ttk.Frame):
         self._refresh()
 
     def _pick_out(self):
-        d = filedialog.askdirectory(title="Kayıt klasörü seç")
+        d = filedialog.askdirectory(title=_("Kayıt klasörü seç"))
         if d:
             self.out_dir.set(os.path.normpath(d))
 
@@ -225,15 +226,15 @@ class BatchTab(DragReorderMixin, ttk.Frame):
         if self.busy:
             return
         if not self.items:
-            messagebox.showwarning("Eksik", "Önce dosya ekleyin.")
+            messagebox.showwarning(_("Eksik"), _("Önce dosya ekleyin."))
             return
         err = self.validate()
         if err:
-            messagebox.showwarning("Eksik ya da hatalı", err)
+            messagebox.showwarning(_("Eksik ya da hatalı"), err)
             return
         fixed = self.out_dir.get().strip() or None
         if fixed and not os.path.isdir(fixed):
-            messagebox.showerror("Hata", "Seçilen kayıt klasörü bulunamadı.")
+            messagebox.showerror(_("Hata"), _("Seçilen kayıt klasörü bulunamadı."))
             return
         ctx = self.snapshot()
         jobs = [(it["path"], fixed or str(Path(it["path"]).parent)) for it in self.items]
@@ -242,7 +243,7 @@ class BatchTab(DragReorderMixin, ttk.Frame):
         self.busy = True
         self.run_btn.state(["disabled"])
         self.progress.configure(value=0, maximum=len(jobs))
-        self.status.set("Çalışıyor… (büyük dosyalarda birkaç dakika sürebilir)")
+        self.status.set(_("Çalışıyor… (büyük dosyalarda birkaç dakika sürebilir)"))
 
         def say(text):
             self.q.put(("say", text))
@@ -282,15 +283,15 @@ class BatchTab(DragReorderMixin, ttk.Frame):
     def _finish(self, results, errors, notes):
         self.busy = False
         self.run_btn.state(["!disabled"])
-        self.status.set(f"Bitti: {len(results)} çıktı" + (f", {len(errors)} hata" if errors else ""))
+        self.status.set(_("Bitti: {n} çıktı").format(n=len(results)) + (_(", {n} hata").format(n=len(errors)) if errors else ""))
         if errors:
-            messagebox.showerror("Bazı dosyalar işlenemedi", "\n\n".join(errors))
+            messagebox.showerror(_("Bazı dosyalar işlenemedi"), "\n\n".join(errors))
         if results or notes:
-            msg = (f"{len(results)} dosya oluşturuldu." if results else "Dosya oluşturulmadı.")
+            msg = (_("{n} dosya oluşturuldu.").format(n=len(results)) if results else _("Dosya oluşturulmadı."))
             if notes:
                 msg += "\n\n" + "\n".join(notes)
             if results:
-                if messagebox.askyesno("Bitti", msg + "\n\nKlasörde göstereyim mi?"):
+                if messagebox.askyesno(_("Bitti"), msg + "\n\n" + _("Klasörde göstereyim mi?")):
                     subprocess.Popen(["explorer", "/select,", os.path.normpath(results[0])])
             else:
-                messagebox.showinfo("Bitti", msg)
+                messagebox.showinfo(_("Bitti"), msg)

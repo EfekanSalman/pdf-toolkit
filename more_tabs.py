@@ -17,6 +17,7 @@ from tkinterdnd2 import DND_FILES
 
 import extra_tools as X
 import merger
+from i18n import _
 from ui_common import DropZone, on_theme, pal, row_tag, style_tree
 
 
@@ -28,17 +29,18 @@ def open_pdf_dialog(parent, path: str):
         try:
             return path, pw, merger.page_count(path, pw)
         except merger.PasswordRequired:
-            pw = simpledialog.askstring("Şifreli PDF", f"'{Path(path).name}' için şifre:", show="*", parent=parent)
+            pw = simpledialog.askstring(_("Şifreli PDF"), _("'{name}' için şifre:").format(name=Path(path).name),
+                                      show="*", parent=parent)
             if pw is None:
                 return None
         except merger.MergeError as e:
-            messagebox.showerror("Hata", str(e), parent=parent)
+            messagebox.showerror(_("Hata"), str(e), parent=parent)
             return None
 
 
 def make_drop(parent, text, on_paths, height=84, exts=(".pdf",)):
     def pick():
-        p = filedialog.askopenfilename(title="Dosya seç", filetypes=[("PDF", " ".join("*" + e for e in exts))])
+        p = filedialog.askopenfilename(title=_("Dosya seç"), filetypes=[("PDF", " ".join("*" + e for e in exts))])
         if p:
             on_paths([p])
 
@@ -98,31 +100,31 @@ class CompareTab(ttk.Frame):
         super().__init__(master, padding=(16, 14))
         self.files = {"old": None, "new": None}  # (yol, şifre, n)
         self.report = None
-        self.status = tk.StringVar(value="İki PDF seçin; kelime kelime karşılaştırılır.")
+        self.status = tk.StringVar(value=_("İki PDF seçin; kelime kelime karşılaştırılır."))
         self.worker = Worker(self, self.status.set)
         top = ttk.Frame(self)
         top.pack(fill="x")
         self.drops, self.labels = {}, {}
-        for col, (key, title) in enumerate((("old", "ESKİ sürüm"), ("new", "YENİ sürüm"))):
+        for col, (key, title) in enumerate((("old", _("ESKİ sürüm")), ("new", _("YENİ sürüm")))):
             box = ttk.Frame(top)
             box.grid(row=0, column=col, sticky="nsew", padx=(0 if col == 0 else 8, 0))
             top.columnconfigure(col, weight=1)
             ttk.Label(box, text=title, style="Section.TLabel").pack(anchor="w")
-            d, _ = make_drop(box, f"{title} PDF'ini buraya sürükleyin\n(veya tıklayıp seçin)",
+            d, _pick = make_drop(box, _("{title} PDF'ini buraya sürükleyin\n(veya tıklayıp seçin)").format(title=title),
                              lambda p, k=key: self.set_file(k, p), height=96)
             d.pack(fill="x", pady=(4, 4))
             self.drops[key] = d
-            self.labels[key] = ttk.Label(box, text="Seçilmedi", style="Muted.TLabel")
+            self.labels[key] = ttk.Label(box, text=_("Seçilmedi"), style="Muted.TLabel")
             self.labels[key].pack(anchor="w")
         bar = ttk.Frame(self)
         bar.pack(fill="x", pady=(12, 8))
         ttk.Label(bar, textvariable=self.status, style="Muted.TLabel").pack(side="left")
-        self.open_btn = ttk.Button(bar, text="Raporu aç", command=self.open_report, state="disabled")
+        self.open_btn = ttk.Button(bar, text=_("Raporu aç"), command=self.open_report, state="disabled")
         self.open_btn.pack(side="right")
-        ttk.Button(bar, text="⇄ Yer değiştir", command=self.swap).pack(side="right", padx=8)
-        self.run_btn = ttk.Button(bar, text="Karşılaştır", style="Big.Accent.TButton", command=self.start)
+        ttk.Button(bar, text=_("⇄ Yer değiştir"), command=self.swap).pack(side="right", padx=8)
+        self.run_btn = ttk.Button(bar, text=_("Karşılaştır"), style="Big.Accent.TButton", command=self.start)
         self.run_btn.pack(side="right", padx=8)
-        ttk.Label(self, text="Değişiklikler", style="Section.TLabel").pack(anchor="w")
+        ttk.Label(self, text=_("Değişiklikler"), style="Section.TLabel").pack(anchor="w")
         wrap = ttk.Frame(self)
         wrap.pack(fill="both", expand=True, pady=(4, 0))
         self.list = tk.Text(wrap, wrap="word", height=12, relief="flat", font=("Segoe UI", 10), padx=10, pady=8)
@@ -131,8 +133,8 @@ class CompareTab(ttk.Frame):
         self.list.pack(side="left", fill="both", expand=True)
         sb.pack(side="left", fill="y")
         on_theme(lambda: self.list.configure(bg=pal()["card"], fg=pal()["text"], insertbackground=pal()["text"]))
-        ttk.Label(self, text="Rapor PDF'inde eski sayfa solda (silinenler kırmızı), yeni sayfa sağda "
-                             "(eklenenler yeşil) yan yana gösterilir. Taranmış PDF'lerde önce OCR uygulayın.",
+        ttk.Label(self, text=_("Rapor PDF'inde eski sayfa solda (silinenler kırmızı), yeni sayfa sağda "
+                               "(eklenenler yeşil) yan yana gösterilir. Taranmış PDF'lerde önce OCR uygulayın."),
                   style="Muted.TLabel").pack(anchor="w", pady=(6, 0))
 
     def add_paths(self, paths):
@@ -151,13 +153,13 @@ class CompareTab(ttk.Frame):
         res = open_pdf_dialog(self, pdfs[0])
         if res:
             self.files[key] = res
-            self.labels[key].configure(text=f"{Path(res[0]).name}  •  {res[2]} sayfa")
+            self.labels[key].configure(text=_("{name}  •  {n} sayfa").format(name=Path(res[0]).name, n=res[2]))
 
     def swap(self):
         self.files["old"], self.files["new"] = self.files["new"], self.files["old"]
         for k in ("old", "new"):
             f = self.files[k]
-            self.labels[k].configure(text=f"{Path(f[0]).name}  •  {f[2]} sayfa" if f else "Seçilmedi")
+            self.labels[k].configure(text=_("{name}  •  {n} sayfa").format(name=Path(f[0]).name, n=f[2]) if f else _("Seçilmedi"))
 
     def _set_list(self, lines):
         self.list.configure(state="normal")
@@ -168,28 +170,29 @@ class CompareTab(ttk.Frame):
     def start(self):
         a, b = self.files["old"], self.files["new"]
         if not a or not b:
-            messagebox.showwarning("Eksik", "Eski ve yeni PDF'i seçin.")
+            messagebox.showwarning(_("Eksik"), _("Eski ve yeni PDF'i seçin."))
             return
         self.run_btn.state(["disabled"])
-        self.status.set("Karşılaştırılıyor…")
+        self.status.set(_("Karşılaştırılıyor…"))
         out_dir = str(Path(b[0]).parent)
         self.worker.run(lambda: X.compare_pdfs(a[0], b[0], out_dir, a[1], b[1], self.worker.say), self._done)
 
     def _done(self, kind, val):
         self.run_btn.state(["!disabled"])
         if kind == "err":
-            self.status.set("Hata")
-            messagebox.showerror("Karşılaştırılamadı", str(val))
+            self.status.set(_("Hata"))
+            messagebox.showerror(_("Karşılaştırılamadı"), str(val))
             return
         if not val.out:
-            self.status.set("Fark yok: iki belgenin metni aynı.")
-            self._set_list(["Metin farkı bulunamadı. (Yalnızca resim/biçim farkları algılanmaz.)"])
+            self.status.set(_("Fark yok: iki belgenin metni aynı."))
+            self._set_list([_("Metin farkı bulunamadı. (Yalnızca resim/biçim farkları algılanmaz.)")])
             self.open_btn.state(["disabled"])
             return
         self.report = val.out
         self.open_btn.state(["!disabled"])
-        self.status.set(f"{len(val.changes)} değişiklik  •  {val.deleted} kelime silindi, {val.inserted} eklendi")
-        lines = val.changes[:500] + ([f"… ve {len(val.changes) - 500} değişiklik daha (rapora bakın)"]
+        self.status.set(_("{n} değişiklik  •  {deleted} kelime silindi, {inserted} eklendi").format(
+            n=len(val.changes), deleted=val.deleted, inserted=val.inserted))
+        lines = val.changes[:500] + ([_("… ve {n} değişiklik daha (rapora bakın)").format(n=len(val.changes) - 500)]
                                      if len(val.changes) > 500 else [])
         self._set_list(lines)
 
@@ -208,7 +211,7 @@ class FormTab(ttk.Frame):
         self.vars: dict[str, tk.Variable] = {}
         self.flatten = tk.BooleanVar(value=False)
         self.worker = Worker(self)
-        self.drop, self.open_dialog = make_drop(self, "Doldurulabilir PDF formunu buraya sürükleyin\n(veya tıklayıp seçin)",
+        self.drop, self.open_dialog = make_drop(self, _("Doldurulabilir PDF formunu buraya sürükleyin\n(veya tıklayıp seçin)"),
                                                 self.add_paths, height=84)
         self.drop.pack(fill="x")
         self.file_lbl = ttk.Label(self, text="", style="Muted.TLabel")
@@ -231,14 +234,14 @@ class FormTab(ttk.Frame):
 
         bot = ttk.Frame(self)
         bot.pack(fill="x", pady=(10, 0))
-        ttk.Checkbutton(bot, text="Formu sabitle (artık düzenlenemez, her programda aynı görünür)",
+        ttk.Checkbutton(bot, text=_("Formu sabitle (artık düzenlenemez, her programda aynı görünür)"),
                         variable=self.flatten).pack(side="left")
-        ttk.Button(bot, text="Alanları boşalt", command=self.reset).pack(side="left", padx=14)
-        self.save_btn = ttk.Button(bot, text="Kaydet", style="Big.Accent.TButton", command=self.save)
+        ttk.Button(bot, text=_("Alanları boşalt"), command=self.reset).pack(side="left", padx=14)
+        self.save_btn = ttk.Button(bot, text=_("Kaydet"), style="Big.Accent.TButton", command=self.save)
         self.save_btn.pack(side="right")
         self.status = tk.StringVar(value="")
         ttk.Label(self, textvariable=self.status, style="Muted.TLabel").pack(anchor="w", pady=(6, 0))
-        self._empty("Bir PDF formu seçin. Doldurulabilir alanlar burada listelenir.")
+        self._empty(_("Bir PDF formu seçin. Doldurulabilir alanlar burada listelenir."))
 
     def _wheel(self, e):
         self.canvas.yview_scroll(int(-e.delta / 120), "units")
@@ -258,10 +261,11 @@ class FormTab(ttk.Frame):
         try:
             fields = X.read_form(res[0], res[1])
         except Exception as e:
-            messagebox.showerror("Hata", str(e))
+            messagebox.showerror(_("Hata"), str(e))
             return
         self.pdf = res
-        self.file_lbl.configure(text=f"{Path(res[0]).name}  •  {res[2]} sayfa  •  {len(fields)} alan")
+        self.file_lbl.configure(text=_("{name}  •  {n} sayfa  •  {fields} alan").format(
+            name=Path(res[0]).name, n=res[2], fields=len(fields)))
         self._build_fields(fields)
 
     def _build_fields(self, fields):
@@ -270,8 +274,8 @@ class FormTab(ttk.Frame):
         self.vars.clear()
         self.fields = fields
         if not fields:
-            self._empty("Bu PDF'te doldurulabilir alan yok. (Düz bir PDF'e yazı eklemek için Damga ya da "
-                        "İmza aracını kullanabilirsiniz.)")
+            self._empty(_("Bu PDF'te doldurulabilir alan yok. (Düz bir PDF'e yazı eklemek için Damga ya da "
+                          "İmza aracını kullanabilirsiniz.)"))
             return
         g = self.inner
         g.columnconfigure(1, weight=1)
@@ -279,7 +283,7 @@ class FormTab(ttk.Frame):
         r = 0
         for f in fields:
             if f["page"] != last_page:
-                ttk.Label(g, text=f"Sayfa {f['page']}", style="Section.TLabel").grid(
+                ttk.Label(g, text=_("Sayfa {n}").format(n=f["page"]), style="Section.TLabel").grid(
                     row=r, column=0, columnspan=2, sticky="w", pady=(10 if r else 0, 4))
                 r += 1
                 last_page = f["page"]
@@ -314,15 +318,15 @@ class FormTab(ttk.Frame):
 
     def save(self):
         if not self.pdf:
-            messagebox.showwarning("Eksik", "Önce bir PDF formu seçin.")
+            messagebox.showwarning(_("Eksik"), _("Önce bir PDF formu seçin."))
             return
         if not self.vars:
-            messagebox.showinfo("Alan yok", "Bu PDF'te doldurulabilir alan yok.")
+            messagebox.showinfo(_("Alan yok"), _("Bu PDF'te doldurulabilir alan yok."))
             return
         values = {k: v.get() for k, v in self.vars.items()}
-        path, pw, _ = self.pdf
+        path, pw, _n = self.pdf
         self.save_btn.state(["disabled"])
-        self.status.set("Kaydediliyor…")
+        self.status.set(_("Kaydediliyor…"))
         self.worker.run(lambda: X.fill_form(path, str(Path(path).parent), values, self.flatten.get(), pw),
                         self._done)
 
@@ -330,10 +334,10 @@ class FormTab(ttk.Frame):
         self.save_btn.state(["!disabled"])
         if kind == "err":
             self.status.set("")
-            messagebox.showerror("Kaydedilemedi", str(val))
+            messagebox.showerror(_("Kaydedilemedi"), str(val))
             return
-        self.status.set(f"Kaydedildi: {Path(val).name}")
-        if messagebox.askyesno("Bitti", f"Form kaydedildi.\n\n{val}\n\nKlasörde göstereyim mi?"):
+        self.status.set(_("Kaydedildi: {name}").format(name=Path(val).name))
+        if messagebox.askyesno(_("Bitti"), _("Form kaydedildi.\n\n{path}\n\nKlasörde göstereyim mi?").format(path=val)):
             show_in_folder(val)
 
 
@@ -349,7 +353,7 @@ class TocTab(ttk.Frame):
         self.page_v = tk.StringVar(value="1")
         self.worker = Worker(self)
 
-        self.drop, self.open_dialog = make_drop(self, "PDF'i buraya sürükleyin (veya tıklayıp seçin)",
+        self.drop, self.open_dialog = make_drop(self, _("PDF'i buraya sürükleyin (veya tıklayıp seçin)"),
                                                 self.add_paths, height=60)
         self.drop.pack(fill="x")
         self.file_lbl = ttk.Label(self, text="", style="Muted.TLabel")
@@ -358,8 +362,8 @@ class TocTab(ttk.Frame):
         mid = ttk.Frame(self)
         mid.pack(fill="both", expand=True)
         self.tree = ttk.Treeview(mid, columns=("page",), show="tree headings", selectmode="browse")
-        self.tree.heading("#0", text="Başlık", anchor="w")
-        self.tree.heading("page", text="Sayfa", anchor="center")
+        self.tree.heading("#0", text=_("Başlık"), anchor="w")
+        self.tree.heading("page", text=_("Sayfa no"), anchor="center")
         self.tree.column("#0", width=520, stretch=True)
         self.tree.column("page", width=80, anchor="center", stretch=False)
         sb = ttk.Scrollbar(mid, command=self.tree.yview)
@@ -372,30 +376,30 @@ class TocTab(ttk.Frame):
 
         side = ttk.Frame(mid)
         side.pack(side="left", fill="y", padx=(12, 0))
-        for text, cmd in [("＋ Başlık ekle", lambda: self.add(False)), ("＋ Alt başlık", lambda: self.add(True)),
-                          ("▲ Yukarı", lambda: self.move(-1)), ("▼ Aşağı", lambda: self.move(1)),
-                          ("→ İçeri al", lambda: self.indent(1)), ("← Dışarı al", lambda: self.indent(-1)),
-                          ("✕ Sil", self.delete), ("Tümünü sil", self.clear_all)]:
+        for text, cmd in [(_("＋ Başlık ekle"), lambda: self.add(False)), (_("＋ Alt başlık"), lambda: self.add(True)),
+                          (_("▲ Yukarı"), lambda: self.move(-1)), (_("▼ Aşağı"), lambda: self.move(1)),
+                          (_("→ İçeri al"), lambda: self.indent(1)), (_("← Dışarı al"), lambda: self.indent(-1)),
+                          (_("✕ Sil"), self.delete), (_("Tümünü sil"), self.clear_all)]:
             ttk.Button(side, text=text, command=cmd, width=15).pack(fill="x", pady=2)
         ttk.Separator(side).pack(fill="x", pady=8)
-        ttk.Button(side, text="✨ Otomatik bul", command=self.guess, width=15).pack(fill="x", pady=2)
-        ttk.Label(side, text="Yazı boyutuna göre\nbaşlıkları bulur", style="Muted.TLabel").pack(anchor="w")
+        ttk.Button(side, text=_("✨ Otomatik bul"), command=self.guess, width=15).pack(fill="x", pady=2)
+        ttk.Label(side, text=_("Yazı boyutuna göre\nbaşlıkları bulur"), style="Muted.TLabel").pack(anchor="w")
 
         ed = ttk.Frame(self)
         ed.pack(fill="x", pady=(10, 0))
-        ttk.Label(ed, text="Başlık", style="Section.TLabel").pack(side="left")
+        ttk.Label(ed, text=_("Başlık"), style="Section.TLabel").pack(side="left")
         self.title_e = ttk.Entry(ed, textvariable=self.title_v, width=50)
         self.title_e.pack(side="left", padx=8, fill="x", expand=True)
-        ttk.Label(ed, text="Sayfa", style="Section.TLabel").pack(side="left", padx=(10, 0))
+        ttk.Label(ed, text=_("Sayfa no"), style="Section.TLabel").pack(side="left", padx=(10, 0))
         ttk.Spinbox(ed, textvariable=self.page_v, from_=1, to=99999, width=6).pack(side="left", padx=8)
-        ttk.Button(ed, text="Değiştir", command=self.apply_edit).pack(side="left")
+        ttk.Button(ed, text=_("Değiştir"), command=self.apply_edit).pack(side="left")
         self.title_e.bind("<Return>", lambda e: self.apply_edit())
 
         bot = ttk.Frame(self)
         bot.pack(fill="x", pady=(10, 0))
-        self.status = tk.StringVar(value="Yer imleri, PDF okuyucuda kenar çubuğunda içindekiler olarak görünür.")
+        self.status = tk.StringVar(value=_("Yer imleri, PDF okuyucuda kenar çubuğunda içindekiler olarak görünür."))
         ttk.Label(bot, textvariable=self.status, style="Muted.TLabel").pack(side="left")
-        self.save_btn = ttk.Button(bot, text="Kaydet", style="Big.Accent.TButton", command=self.save)
+        self.save_btn = ttk.Button(bot, text=_("Kaydet"), style="Big.Accent.TButton", command=self.save)
         self.save_btn.pack(side="right")
 
     # ----- dosya -----
@@ -408,7 +412,8 @@ class TocTab(ttk.Frame):
             return
         self.pdf = res
         self.toc = X.read_toc(res[0], res[1])[0]
-        self.file_lbl.configure(text=f"{Path(res[0]).name}  •  {res[2]} sayfa  •  {len(self.toc)} yer imi")
+        self.file_lbl.configure(text=_("{name}  •  {n} sayfa  •  {marks} yer imi").format(
+            name=Path(res[0]).name, n=res[2], marks=len(self.toc)))
         self._refresh(0 if self.toc else None)
 
     # ----- liste işlemleri (düz liste + seviye) -----
@@ -449,10 +454,10 @@ class TocTab(ttk.Frame):
 
     def add(self, child):
         if not self.pdf:
-            messagebox.showwarning("Eksik", "Önce bir PDF seçin.")
+            messagebox.showwarning(_("Eksik"), _("Önce bir PDF seçin."))
             return
         i = self._sel()
-        title = simpledialog.askstring("Yeni yer imi", "Başlık:", parent=self)
+        title = simpledialog.askstring(_("Yeni yer imi"), _("Başlık:"), parent=self)
         if not title:
             return
         page = self._page()
@@ -483,7 +488,7 @@ class TocTab(ttk.Frame):
         self._refresh(min(i, len(self.toc) - 1))
 
     def clear_all(self):
-        if self.toc and messagebox.askyesno("Tümünü sil", "Tüm yer imleri silinsin mi? (Kaydedene kadar dosya değişmez.)"):
+        if self.toc and messagebox.askyesno(_("Tümünü sil"), _("Tüm yer imleri silinsin mi? (Kaydedene kadar dosya değişmez.)")):
             self.toc.clear()
             self._refresh()
 
@@ -524,28 +529,28 @@ class TocTab(ttk.Frame):
 
     def guess(self):
         if not self.pdf:
-            messagebox.showwarning("Eksik", "Önce bir PDF seçin.")
+            messagebox.showwarning(_("Eksik"), _("Önce bir PDF seçin."))
             return
-        if self.toc and not messagebox.askyesno("Otomatik bul", "Mevcut liste, bulunan başlıklarla değiştirilsin mi?"):
+        if self.toc and not messagebox.askyesno(_("Otomatik bul"), _("Mevcut liste, bulunan başlıklarla değiştirilsin mi?")):
             return
-        self.status.set("Başlıklar aranıyor…")
-        path, pw, _ = self.pdf
+        self.status.set(_("Başlıklar aranıyor…"))
+        path, pw, _n = self.pdf
         self.worker.run(lambda: X.guess_toc(path, pw), self._guessed)
 
     def _guessed(self, kind, val):
         if kind == "err":
             self.status.set("")
-            messagebox.showerror("Bulunamadı", str(val))
+            messagebox.showerror(_("Bulunamadı"), str(val))
             return
         self.toc = val
         self._refresh(0)
-        self.status.set(f"{len(val)} başlık bulundu. Kontrol edip gerekirse düzenleyin, sonra Kaydet.")
+        self.status.set(_("{n} başlık bulundu. Kontrol edip gerekirse düzenleyin, sonra Kaydet.").format(n=len(val)))
 
     def save(self):
         if not self.pdf:
-            messagebox.showwarning("Eksik", "Önce bir PDF seçin.")
+            messagebox.showwarning(_("Eksik"), _("Önce bir PDF seçin."))
             return
-        path, pw, _ = self.pdf
+        path, pw, _n = self.pdf
         toc = [list(t) for t in self.toc]
         self.save_btn.state(["disabled"])
         self.worker.run(lambda: X.write_toc(path, str(Path(path).parent), toc, pw), self._saved)
@@ -553,10 +558,10 @@ class TocTab(ttk.Frame):
     def _saved(self, kind, val):
         self.save_btn.state(["!disabled"])
         if kind == "err":
-            messagebox.showerror("Kaydedilemedi", str(val))
+            messagebox.showerror(_("Kaydedilemedi"), str(val))
             return
-        self.status.set(f"Kaydedildi: {Path(val).name}")
-        if messagebox.askyesno("Bitti", f"Yer imleri kaydedildi.\n\n{val}\n\nKlasörde göstereyim mi?"):
+        self.status.set(_("Kaydedildi: {name}").format(name=Path(val).name))
+        if messagebox.askyesno(_("Bitti"), _("Yer imleri kaydedildi.\n\n{path}\n\nKlasörde göstereyim mi?").format(path=val)):
             show_in_folder(val)
 
 
@@ -588,12 +593,12 @@ def _watch_actions():
 
     office = converter.WORD_EXTS + converter.EXCEL_EXTS + converter.PPT_EXTS
     return {
-        "PDF'leri sıkıştır (orta)": ((".pdf",), compress),
-        "Taranmış PDF'leri OCR'la (aranabilir PDF)": ((".pdf",), ocr),
-        "Resimleri küçült (WebP)": (img, image),
-        "Gizli bilgileri temizle (PDF + fotoğraf)": ((".pdf",) + img[:4], clean),
-        "Word / Excel / PowerPoint → PDF": (office, lambda p, out: [converter.office_to_pdf(p, out)]),
-        "Resimleri PDF'e çevir (her biri ayrı)": (
+        _("PDF'leri sıkıştır (orta)"): ((".pdf",), compress),
+        _("Taranmış PDF'leri OCR'la (aranabilir PDF)"): ((".pdf",), ocr),
+        _("Resimleri küçült (WebP)"): (img, image),
+        _("Gizli bilgileri temizle (PDF + fotoğraf)"): ((".pdf",) + img[:4], clean),
+        _("Word / Excel / PowerPoint → PDF"): (office, lambda p, out: [converter.office_to_pdf(p, out)]),
+        _("Resimleri PDF'e çevir (her biri ayrı)"): (
             img, lambda p, out: [converter.images_to_pdf([p], os.path.join(out, Path(p).stem + ".pdf"))]),
     }
 
@@ -610,30 +615,30 @@ class WatchTab(ttk.Frame):
         self.action = tk.StringVar(value=next(iter(self.actions)))
         self.existing = tk.BooleanVar(value=False)
         self.autostart = tk.BooleanVar(value=False)
-        self.status = tk.StringVar(value="Durdu")
+        self.status = tk.StringVar(value=_("Durdu"))
         self.stop_ev: threading.Event | None = None
         self.q: queue.Queue = queue.Queue()
 
-        ttk.Label(self, text="Bir klasöre bıraktığınız dosyalar, uygulama açık olduğu sürece kendiliğinden işlenir.",
+        ttk.Label(self, text=_("Bir klasöre bıraktığınız dosyalar, uygulama açık olduğu sürece kendiliğinden işlenir."),
                   style="Muted.TLabel").pack(anchor="w")
         g = ttk.Frame(self)
         g.pack(fill="x", pady=(10, 0))
         g.columnconfigure(1, weight=1)
-        rows = [("İzlenecek klasör", self.folder, "Klasörü seç…"),
-                ("Çıktı klasörü", self.out, "Seç…")]
+        rows = [(_("İzlenecek klasör"), self.folder, _("Klasörü seç…")),
+                (_("Çıktı klasörü"), self.out, _("Seç…"))]
         for r, (lbl, var, btn) in enumerate(rows):
             ttk.Label(g, text=lbl, style="Section.TLabel").grid(row=r, column=0, sticky="w", pady=4)
             ttk.Entry(g, textvariable=var).grid(row=r, column=1, sticky="we", padx=10, pady=4)
             ttk.Button(g, text=btn, command=lambda v=var: self._pick(v)).grid(row=r, column=2, pady=4)
-        ttk.Label(g, text="Boş bırakırsanız 'islenenler' alt klasörüne kaydedilir.", style="Muted.TLabel").grid(
+        ttk.Label(g, text=_("Boş bırakırsanız '{folder}' alt klasörüne kaydedilir.").format(folder=_("islenenler")), style="Muted.TLabel").grid(
             row=2, column=1, sticky="w", padx=10)
-        ttk.Label(g, text="Yapılacak iş", style="Section.TLabel").grid(row=3, column=0, sticky="w", pady=(10, 4))
+        ttk.Label(g, text=_("Yapılacak iş"), style="Section.TLabel").grid(row=3, column=0, sticky="w", pady=(10, 4))
         ttk.Combobox(g, textvariable=self.action, values=list(self.actions), state="readonly", width=44).grid(
             row=3, column=1, sticky="w", padx=10, pady=(10, 4))
         r = ttk.Frame(self)
         r.pack(fill="x", pady=(8, 0))
-        ttk.Checkbutton(r, text="Klasörde zaten olan dosyaları da işle", variable=self.existing).pack(side="left")
-        ttk.Checkbutton(r, text="Uygulama açılınca izlemeyi kendiliğinden başlat", variable=self.autostart).pack(
+        ttk.Checkbutton(r, text=_("Klasörde zaten olan dosyaları da işle"), variable=self.existing).pack(side="left")
+        ttk.Checkbutton(r, text=_("Uygulama açılınca izlemeyi kendiliğinden başlat"), variable=self.autostart).pack(
             side="left", padx=(24, 0))
 
         bar = ttk.Frame(self)
@@ -641,11 +646,11 @@ class WatchTab(ttk.Frame):
         self.dot = tk.Canvas(bar, width=14, height=14, highlightthickness=0, bd=0)
         self.dot.pack(side="left")
         ttk.Label(bar, textvariable=self.status, style="Section.TLabel").pack(side="left", padx=6)
-        self.btn = ttk.Button(bar, text="İzlemeyi başlat", style="Big.Accent.TButton", command=self.toggle)
+        self.btn = ttk.Button(bar, text=_("İzlemeyi başlat"), style="Big.Accent.TButton", command=self.toggle)
         self.btn.pack(side="right")
-        ttk.Button(bar, text="Çıktı klasörünü aç", command=self.open_out).pack(side="right", padx=8)
+        ttk.Button(bar, text=_("Çıktı klasörünü aç"), command=self.open_out).pack(side="right", padx=8)
 
-        ttk.Label(self, text="Kayıt", style="Section.TLabel").pack(anchor="w")
+        ttk.Label(self, text=_("Kayıt"), style="Section.TLabel").pack(anchor="w")
         wrap = ttk.Frame(self)
         wrap.pack(fill="both", expand=True, pady=(4, 0))
         self.log = tk.Text(wrap, height=10, relief="flat", font=("Consolas", 10), padx=10, pady=8, state="disabled")
@@ -665,7 +670,7 @@ class WatchTab(ttk.Frame):
         self.dot.create_oval(2, 2, 12, 12, fill="#16a34a" if self.stop_ev else "#9ca3af", outline="")
 
     def _pick(self, var):
-        d = filedialog.askdirectory(title="Klasör seç")
+        d = filedialog.askdirectory(title=_("Klasör seç"))
         if d:
             var.set(os.path.normpath(d))
 
@@ -681,7 +686,7 @@ class WatchTab(ttk.Frame):
             self.after(500, self.start)
 
     def _out_dir(self):
-        return self.out.get().strip() or os.path.join(self.folder.get().strip(), "islenenler")
+        return self.out.get().strip() or os.path.join(self.folder.get().strip(), _("islenenler"))
 
     def open_out(self):
         d = self._out_dir()
@@ -706,20 +711,20 @@ class WatchTab(ttk.Frame):
     def start(self):
         folder = self.folder.get().strip()
         if not os.path.isdir(folder):
-            messagebox.showwarning("Klasör yok", "İzlenecek klasörü seçin.")
+            messagebox.showwarning(_("Klasör yok"), _("İzlenecek klasörü seçin."))
             return
         out = self._out_dir()
         try:
             os.makedirs(out, exist_ok=True)
         except OSError as e:
-            messagebox.showerror("Hata", f"Çıktı klasörü oluşturulamadı: {e}")
+            messagebox.showerror(_("Hata"), _("Çıktı klasörü oluşturulamadı: {error}").format(error=e))
             return
         exts, fn = self.actions[self.action.get()]
         self.stop_ev = threading.Event()
-        self.btn.configure(text="Durdur")
-        self.status.set(f"İzleniyor: {folder}")
+        self.btn.configure(text=_("Durdur"))
+        self.status.set(_("İzleniyor: {folder}").format(folder=folder))
         self._dot()
-        self.write(f"Başladı — {self.action.get()}")
+        self.write(_("Başladı — {action}").format(action=self.action.get()))
         threading.Thread(target=self._loop, args=(folder, out, exts, fn, self.existing.get(), self.stop_ev),
                          daemon=True).start()
         self.after(300, self._poll)
@@ -728,10 +733,10 @@ class WatchTab(ttk.Frame):
         if self.stop_ev:
             self.stop_ev.set()
         self.stop_ev = None
-        self.btn.configure(text="İzlemeyi başlat")
-        self.status.set("Durdu")
+        self.btn.configure(text=_("İzlemeyi başlat"))
+        self.status.set(_("Durdu"))
         self._dot()
-        self.write("Durduruldu")
+        self.write(_("Durduruldu"))
 
     def _poll(self):
         try:
@@ -753,7 +758,7 @@ class WatchTab(ttk.Frame):
                         st = e.stat()
                         res[e.path] = (st.st_size, st.st_mtime)
             except OSError as ex:
-                self.q.put(f"Klasör okunamadı: {ex}")
+                self.q.put(_("Klasör okunamadı: {error}").format(error=ex))
             return res
 
         done = set() if existing else {(p, s) for p, s in scan().items()}
@@ -769,7 +774,7 @@ class WatchTab(ttk.Frame):
                 name = Path(p).name
                 try:
                     outs = fn(p, out)
-                    self.q.put(f"✓ {name} → {', '.join(Path(o).name for o in outs) if outs else 'değişiklik gerekmedi'}")
+                    self.q.put(f"✓ {name} → {', '.join(Path(o).name for o in outs) if outs else _('değişiklik gerekmedi')}")
                 except Exception as e:
                     self.q.put(f"✗ {name}: {e}")
             last = now

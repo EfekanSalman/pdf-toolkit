@@ -14,10 +14,11 @@ from tkinter import filedialog, messagebox, simpledialog, ttk
 from tkinterdnd2 import DND_FILES
 
 import merger
+from i18n import _
 from ui_common import DragReorderMixin, DropZone, human_size, row_tag, style_tree
 
-DROP_TEXT = "PDF dosyalarını buraya sürükleyip bırakın\nveya tıklayıp seçin"
-RANGE_HINT = "Boş = hepsi.   Örnek: 1-3, 5, 8-"
+DROP_TEXT = _("PDF dosyalarını buraya sürükleyip bırakın\nveya tıklayıp seçin")
+RANGE_HINT = _("Boş = hepsi.   Örnek: 1-3, 5, 8-")
 
 
 class MergeTab(DragReorderMixin, ttk.Frame):
@@ -44,10 +45,10 @@ class MergeTab(DragReorderMixin, ttk.Frame):
         self.tree = ttk.Treeview(mid, columns=cols, show="headings", selectmode="extended", height=6)
         for c, t, w, a in [
             ("no", "#", 44, "center"),
-            ("name", "Dosya", 330, "w"),
-            ("size", "Boyut", 80, "e"),
-            ("total", "Sayfa", 64, "center"),
-            ("pages", "Alınacak sayfalar", 150, "center"),
+            ("name", _("Dosya"), 330, "w"),
+            ("size", _("Boyut"), 80, "e"),
+            ("total", _("Sayfa"), 64, "center"),
+            ("pages", _("Alınacak sayfalar"), 150, "center"),
         ]:
             self.tree.heading(c, text=t, anchor=a)
             self.tree.column(c, width=w, anchor=a, stretch=(c == "name"))
@@ -60,17 +61,17 @@ class MergeTab(DragReorderMixin, ttk.Frame):
         side = ttk.Frame(mid)
         side.pack(side="left", fill="y", padx=(12, 0))
         for text, cmd in [
-            ("＋  PDF Ekle", self.add_files),
-            ("▲  Yukarı", lambda: self.move(-1)),
-            ("▼  Aşağı", lambda: self.move(1)),
-            ("✕  Sil", self.remove_selected),
-            ("Temizle", self.clear),
+            (_("＋  PDF Ekle"), self.add_files),
+            (_("▲  Yukarı"), lambda: self.move(-1)),
+            (_("▼  Aşağı"), lambda: self.move(1)),
+            (_("✕  Sil"), self.remove_selected),
+            (_("Temizle"), self.clear),
         ]:
             ttk.Button(side, text=text, command=cmd, width=13).pack(fill="x", pady=3)
 
         pr = ttk.Frame(self)
         pr.pack(fill="x", pady=(12, 0))
-        ttk.Label(pr, text="Seçili dosyadan alınacak sayfalar", style="Section.TLabel").pack(side="left")
+        ttk.Label(pr, text=_("Seçili dosyadan alınacak sayfalar"), style="Section.TLabel").pack(side="left")
         self.range_var = tk.StringVar()
         self.range_entry = ttk.Entry(pr, textvariable=self.range_var, width=22, state="disabled")
         self.range_entry.pack(side="left", padx=10)
@@ -78,15 +79,15 @@ class MergeTab(DragReorderMixin, ttk.Frame):
         self.range_hint.pack(side="left")
 
         ttk.Checkbutton(
-            self, text="Her dosya için yer imi ekle (dosya adıyla)",
+            self, text=_("Her dosya için yer imi ekle (dosya adıyla)"),
             variable=self.bookmarks, style="Switch.TCheckbutton",
         ).pack(anchor="w", pady=(12, 0))
 
         bottom = ttk.Frame(self)
         bottom.pack(fill="x", pady=(14, 8))
-        self.status = tk.StringVar(value="Başlamak için PDF ekleyin.")
+        self.status = tk.StringVar(value=_("Başlamak için PDF ekleyin."))
         ttk.Label(bottom, textvariable=self.status, style="Muted.TLabel").pack(side="left")
-        self.merge_btn = ttk.Button(bottom, text="Birleştir", style="Big.Accent.TButton",
+        self.merge_btn = ttk.Button(bottom, text=_("Birleştir"), style="Big.Accent.TButton",
                                     command=self.start_merge)
         self.merge_btn.pack(side="right")
         self.progress = ttk.Progressbar(self, mode="determinate")
@@ -112,7 +113,7 @@ class MergeTab(DragReorderMixin, ttk.Frame):
 
     def add_files(self):
         paths = filedialog.askopenfilenames(
-            title="PDF seç", filetypes=[("PDF dosyaları", "*.pdf"), ("Tümü", "*.*")]
+            title=_("PDF seç"), filetypes=[(_("PDF dosyaları"), "*.pdf"), (_("Tümü"), "*.*")]
         )
         self._add_paths(paths)
 
@@ -135,7 +136,7 @@ class MergeTab(DragReorderMixin, ttk.Frame):
             if p.lower().endswith(".pdf") and self._try_add(p):
                 added += 1
         if skipped:
-            messagebox.showwarning("PDF değil", "Atlandı:\n" + "\n".join(skipped))
+            messagebox.showwarning(_("PDF değil"), _("Atlandı:") + "\n" + "\n".join(skipped))
         self._refresh()
         if added:
             self.tree.selection_set(str(len(self.items) - 1))
@@ -148,12 +149,12 @@ class MergeTab(DragReorderMixin, ttk.Frame):
                 break
             except merger.PasswordRequired:
                 pw = simpledialog.askstring(
-                    "Şifreli PDF", f"'{Path(path).name}' için şifre:", show="*", parent=self
+                    _("Şifreli PDF"), _("'{name}' için şifre:").format(name=Path(path).name), show="*", parent=self
                 )
                 if pw is None:
                     return False
             except merger.MergeError as e:
-                messagebox.showerror("Hata", str(e))
+                messagebox.showerror(_("Hata"), str(e))
                 return False
         if pw:
             self.passwords[path] = pw
@@ -171,7 +172,7 @@ class MergeTab(DragReorderMixin, ttk.Frame):
             self.tree.insert(
                 "", "end", iid=str(i), tags=(row_tag(i),),
                 values=(i + 1, Path(it["path"]).name, human_size(it["size"]),
-                        it["total"], it["ranges"] or "hepsi"),
+                        it["total"], it["ranges"] or _("hepsi")),
             )
         if keep:
             self.tree.selection_set([str(i) for i in keep if i < len(self.items)])
@@ -180,7 +181,7 @@ class MergeTab(DragReorderMixin, ttk.Frame):
 
     def _update_status(self):
         if not self.items:
-            self.status.set("Başlamak için PDF ekleyin.")
+            self.status.set(_("Başlamak için PDF ekleyin."))
             return
         pages = 0
         for it in self.items:
@@ -189,7 +190,8 @@ class MergeTab(DragReorderMixin, ttk.Frame):
             except merger.MergeError:
                 pass
         size = human_size(sum(it["size"] for it in self.items))
-        self.status.set(f"{len(self.items)} dosya  •  çıktıda {pages} sayfa  •  kaynak {size}")
+        self.status.set(_("{n} dosya  •  çıktıda {pages} sayfa  •  kaynak {size}").format(
+            n=len(self.items), pages=pages, size=size))
 
     def _selected(self) -> list[int]:
         return sorted(int(i) for i in self.tree.selection())
@@ -247,7 +249,7 @@ class MergeTab(DragReorderMixin, ttk.Frame):
             return
         for i in sel:
             self.items[i]["ranges"] = text.strip()
-            self.tree.set(str(i), "pages", text.strip() or "hepsi")
+            self.tree.set(str(i), "pages", text.strip() or _("hepsi"))
         self._update_status()
 
     # ---------- birleştirme ----------
@@ -255,23 +257,23 @@ class MergeTab(DragReorderMixin, ttk.Frame):
         if self.busy:
             return
         if not self.items:
-            messagebox.showwarning("Eksik", "Önce PDF ekleyin.")
+            messagebox.showwarning(_("Eksik"), _("Önce PDF ekleyin."))
             return
         if len(self.items) < 2 and not self.items[0]["ranges"]:
-            messagebox.showwarning("Eksik", "Birleştirmek için en az 2 PDF ekleyin.")
+            messagebox.showwarning(_("Eksik"), _("Birleştirmek için en az 2 PDF ekleyin."))
             return
         for it in self.items:
             try:
                 merger.parse_ranges(it["ranges"], it["total"])
             except merger.MergeError as e:
-                messagebox.showerror("Sayfa seçimi hatalı", f"{Path(it['path']).name}: {e}")
+                messagebox.showerror(_("Sayfa seçimi hatalı"), f"{Path(it['path']).name}: {e}")
                 return
         out = filedialog.asksaveasfilename(
-            title="Birleşik PDF'i kaydet",
+            title=_("Birleşik PDF'i kaydet"),
             defaultextension=".pdf",
             filetypes=[("PDF", "*.pdf")],
             initialdir=str(Path(self.items[0]["path"]).parent),
-            initialfile="birlesik.pdf",
+            initialfile=_("birlesik.pdf"),
         )
         if not out:
             return
@@ -279,7 +281,7 @@ class MergeTab(DragReorderMixin, ttk.Frame):
         self.busy = True
         self.merge_btn.state(["disabled"])
         self.progress.configure(value=0, maximum=len(self.items))
-        self.status.set("Birleştiriliyor…")
+        self.status.set(_("Birleştiriliyor…"))
 
         work_items = [(it["path"], it["ranges"]) for it in self.items]
         pws = dict(self.passwords)
@@ -310,12 +312,12 @@ class MergeTab(DragReorderMixin, ttk.Frame):
                 if kind == "ok":
                     out, n = val
                     self.progress.configure(value=self.progress["maximum"])
-                    self.status.set(f"Tamam: {n} sayfa kaydedildi.")
-                    if messagebox.askyesno("Bitti", f"{n} sayfa birleştirildi.\n\n{out}\n\nKlasörde göstereyim mi?"):
+                    self.status.set(_("Tamam: {n} sayfa kaydedildi.").format(n=n))
+                    if messagebox.askyesno(_("Bitti"), _("{n} sayfa birleştirildi.\n\n{out}\n\nKlasörde göstereyim mi?").format(n=n, out=out)):
                         subprocess.Popen(["explorer", "/select,", out])
                 else:
-                    self.status.set("Hata oluştu.")
-                    messagebox.showerror("Hata", val)
+                    self.status.set(_("Hata oluştu."))
+                    messagebox.showerror(_("Hata"), val)
                 return
         except queue.Empty:
             pass

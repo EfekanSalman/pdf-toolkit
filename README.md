@@ -4,18 +4,19 @@
 
 A desktop PDF toolkit for Windows. It works fully offline — your files never leave your computer.
 
-![PDF Toolkit — merge](docs/screenshots/merge.png)
+![PDF Toolkit — merge](docs/screenshots/en/merge.png)
 
-> The user interface is in Turkish. Tool names are translated in the table below.
+> The interface is available in **English** and **Turkish**. On first start it follows your Windows language;
+> change it any time in **⚙ Settings → Dil / Language**. (Turkish UI names are shown in parentheses below.)
 
 **Run:** double-click `PDFAraclari.pyw` (no console window) or `python app.py`.
 **Install:** `python -m pip install -r requirements.txt` (Python 3.10+)
 
-Tools are grouped in the left sidebar. In **⚙ Ayarlar** (Settings) you can choose which tools are shown,
+Tools are grouped in the left sidebar. In **⚙ Settings** you can pick the language, choose which tools are shown,
 turn on/off remembering your choices (quality, folders, language…), and add or remove desktop / Start menu
 shortcuts and the Explorer right-click menu.
 
-<img src="docs/screenshots/settings.png" alt="Settings" width="420">
+<img src="docs/screenshots/en/settings.png" alt="Settings" width="420">
 
 | Tool (UI name) | What it does |
 |---|---|
@@ -46,13 +47,13 @@ Excel / PowerPoint / Word → PDF requires Microsoft Office or LibreOffice.
 
 | | |
 |---|---|
-| ![Page editor: reorder, rotate, delete](docs/screenshots/editor.png) | ![Redact: ID numbers, IBANs, e-mails…](docs/screenshots/redact.png) |
+| ![Page editor: reorder, rotate, delete](docs/screenshots/en/editor.png) | ![Redact: ID numbers, IBANs, e-mails…](docs/screenshots/en/redact.png) |
 | Page editor: reorder, rotate, delete | Redact: ID numbers, IBANs, e-mails… |
-| ![Compare two versions](docs/screenshots/compare.png) | ![Shrink images (dark theme)](docs/screenshots/image_dark.png) |
+| ![Compare two versions](docs/screenshots/en/compare.png) | ![Shrink images (dark theme)](docs/screenshots/en/image_dark.png) |
 | Compare two versions | Shrink images (dark theme) |
 
 ## Right-click menu
-The button under **⚙ Ayarlar → Windows** adds "PDF Araçları ile …" entries to the right-click menu of PDF files
+The button under **⚙ Settings → Windows** adds "… with PDF Toolkit" entries to the right-click menu of PDF files
 (for your user account only, no admin rights needed; removed from the same place).
 On Windows 11 they appear under "Show more options". If you select several PDFs, they all open together.
 

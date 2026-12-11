@@ -16,6 +16,7 @@ from tkinter import messagebox, ttk
 
 from tkinterdnd2 import TkinterDnD
 
+import i18n
 import shell_integration
 from convert_tab import ConvertTab
 from editor_tab import PageEditorTab
@@ -24,44 +25,45 @@ from merge_tab import MergeTab
 from more_tabs import CompareTab, FormTab, TocTab, WatchTab
 from sign_tab import SignTab
 from tool_tabs import CompressTab, ImageTab, OcrTab, SecurityTab, SplitTab, StampTab
+from i18n import _
 from ui_common import Theme, on_theme, pal, set_theme, system_theme
 
 SETTINGS = Path(os.environ.get("APPDATA", Path.home())) / "PDFAraclari" / "settings.json"
 
 # (grup, [(anahtar, sınıf, başlık, açıklama)])
 GROUPS = [
-    ("Düzenle", [
-        ("merge", MergeTab, "Birleştir", "PDF'leri sırala ve tek dosya yap"),
-        ("split", SplitTab, "Böl", "Sayfa sayfa ya da aralıklara ayır"),
-        ("editor", PageEditorTab, "Sayfalar", "Sırala, döndür, sil, çoğalt"),
-        ("layout", LayoutTab, "Sayfa düzeni", "Kâğıda 2/4 sayfa, A4'e eşitle, kırp, kitapçık"),
-        ("toc", TocTab, "Yer imleri", "İçindekiler ekle ve düzenle"),
+    (_("Düzenle"), [
+        ("merge", MergeTab, _("Birleştir"), _("PDF'leri sırala ve tek dosya yap")),
+        ("split", SplitTab, _("Böl"), _("Sayfa sayfa ya da aralıklara ayır")),
+        ("editor", PageEditorTab, _("Sayfalar"), _("Sırala, döndür, sil, çoğalt")),
+        ("layout", LayoutTab, _("Sayfa düzeni"), _("Kâğıda 2/4 sayfa, A4'e eşitle, kırp, kitapçık")),
+        ("toc", TocTab, _("Yer imleri"), _("İçindekiler ekle ve düzenle")),
     ]),
-    ("Dönüştür", [
-        ("convert", ConvertTab, "Dönüştür", "Word, Excel, PowerPoint, resim, HEIC"),
-        ("extract", ExtractTab, "İçerik çıkar", "Resimler, tablolar (Excel), ekler"),
-        ("ocr", OcrTab, "OCR", "Taranmış PDF'i metne çevir"),
+    (_("Dönüştür"), [
+        ("convert", ConvertTab, _("Dönüştür"), _("Word, Excel, PowerPoint, resim, HEIC")),
+        ("extract", ExtractTab, _("İçerik çıkar"), _("Resimler, tablolar (Excel), ekler")),
+        ("ocr", OcrTab, _("OCR"), _("Taranmış PDF'i metne çevir")),
     ]),
-    ("Küçült", [
-        ("compress", CompressTab, "PDF sıkıştır", "PDF boyutunu küçült"),
-        ("image", ImageTab, "Resim küçült", "PNG / JPG / WebP / HEIC"),
+    (_("Küçült"), [
+        ("compress", CompressTab, _("PDF sıkıştır"), _("PDF boyutunu küçült")),
+        ("image", ImageTab, _("Resim küçült"), _("PNG / JPG / WebP / HEIC")),
     ]),
-    ("Güvenlik ve gizlilik", [
-        ("security", SecurityTab, "Şifre", "AES-256 şifre koy / kaldır"),
-        ("redact", RedactTab, "Karart", "TC no, IBAN, isim… kalıcı sil"),
-        ("privacy", PrivacyTab, "Bilgi temizle", "Yazar, konum (GPS), kamera bilgisi"),
+    (_("Güvenlik ve gizlilik"), [
+        ("security", SecurityTab, _("Şifre"), _("AES-256 şifre koy / kaldır")),
+        ("redact", RedactTab, _("Karart"), _("TC no, IBAN, isim… kalıcı sil")),
+        ("privacy", PrivacyTab, _("Bilgi temizle"), _("Yazar, konum (GPS), kamera bilgisi")),
     ]),
-    ("İmza ve form", [
-        ("sign", SignTab, "İmza", "Görsel imza yerleştir"),
-        ("stamp", StampTab, "Damga", "Filigran ve sayfa numarası"),
-        ("form", FormTab, "Form doldur", "Doldurulabilir PDF formları"),
+    (_("İmza ve form"), [
+        ("sign", SignTab, _("İmza"), _("Görsel imza yerleştir")),
+        ("stamp", StampTab, _("Damga"), _("Filigran ve sayfa numarası")),
+        ("form", FormTab, _("Form doldur"), _("Doldurulabilir PDF formları")),
     ]),
-    ("Diğer", [
-        ("compare", CompareTab, "Karşılaştır", "İki sürüm arasındaki farklar"),
-        ("watch", WatchTab, "Klasör izle", "Klasöre atılanı otomatik işle"),
+    (_("Diğer"), [
+        ("compare", CompareTab, _("Karşılaştır"), _("İki sürüm arasındaki farklar")),
+        ("watch", WatchTab, _("Klasör izle"), _("Klasöre atılanı otomatik işle")),
     ]),
 ]
-TOOLS = {k: (cls, title, desc) for _, items in GROUPS for k, cls, title, desc in items}
+TOOLS = {k: (cls, title, desc) for _g, items in GROUPS for k, cls, title, desc in items}
 BASIC = ["merge", "split", "editor", "convert", "compress", "image", "security", "sign"]
 SKIP_VARS = ("status", "page_no")
 
@@ -137,7 +139,7 @@ class Sidebar(tk.Frame):
         self.items.clear()
         self.headers = []
         for group, items in GROUPS:
-            keys = [k for k, *_ in items if k in visible]
+            keys = [k for k, *_r in items if k in visible]
             if not keys:
                 continue
             h = tk.Label(self.inner, text=group, anchor="w", font=("Segoe UI Semibold", 9), padx=18,
@@ -182,15 +184,15 @@ class SettingsDialog(tk.Toplevel):
     def __init__(self, app: "App"):
         super().__init__(app)
         self.app = app
-        self.title("Ayarlar")
+        self.title(_("Ayarlar"))
         self.transient(app)
         self.resizable(False, False)
         self.configure(bg=pal()["bg"])
         body = ttk.Frame(self, padding=(22, 18))
         body.pack(fill="both", expand=True)
 
-        ttk.Label(body, text="Görünen araçlar", style="Section.TLabel").pack(anchor="w")
-        ttk.Label(body, text="Kullanmadığınız araçları gizleyin; kenar çubuğu sadeleşir. İstediğiniz zaman geri açabilirsiniz.",
+        ttk.Label(body, text=_("Görünen araçlar"), style="Section.TLabel").pack(anchor="w")
+        ttk.Label(body, text=_("Kullanmadığınız araçları gizleyin; kenar çubuğu sadeleşir. İstediğiniz zaman geri açabilirsiniz."),
                   style="Muted.TLabel").pack(anchor="w", pady=(2, 8))
         grid = ttk.Frame(body)
         grid.pack(fill="x")
@@ -199,23 +201,30 @@ class SettingsDialog(tk.Toplevel):
             col = ttk.Frame(grid)
             col.grid(row=gi // 3, column=gi % 3, sticky="nw", padx=(0, 28), pady=(0, 12))
             ttk.Label(col, text=group, style="Muted.TLabel").pack(anchor="w")
-            for k, _, title, desc in items:
+            for k, _cls, title, desc in items:
                 v = tk.BooleanVar(value=k in app.visible)
                 self.checks[k] = v
                 ttk.Checkbutton(col, text=title, variable=v, command=self._apply).pack(anchor="w", pady=1)
         r = ttk.Frame(body)
         r.pack(fill="x", pady=(0, 6))
-        ttk.Button(r, text="Hepsini göster", command=lambda: self._set_all(list(TOOLS))).pack(side="left")
-        ttk.Button(r, text="Sadece temel araçlar", command=lambda: self._set_all(BASIC)).pack(side="left", padx=8)
+        ttk.Button(r, text=_("Hepsini göster"), command=lambda: self._set_all(list(TOOLS))).pack(side="left")
+        ttk.Button(r, text=_("Sadece temel araçlar"), command=lambda: self._set_all(BASIC)).pack(side="left", padx=8)
 
         ttk.Separator(body).pack(fill="x", pady=12)
-        ttk.Label(body, text="Seçenekler", style="Section.TLabel").pack(anchor="w")
+        ttk.Label(body, text=_("Seçenekler"), style="Section.TLabel").pack(anchor="w")
         self.remember = tk.BooleanVar(value=app.remember)
         r = ttk.Frame(body)
         r.pack(fill="x", pady=(6, 0))
-        ttk.Checkbutton(r, text="Seçimlerimi hatırla (kalite, klasör, dil… bir sonraki açılışta aynı gelsin)",
+        ttk.Checkbutton(r, text=_("Seçimlerimi hatırla (kalite, klasör, dil… bir sonraki açılışta aynı gelsin)"),
                         variable=self.remember, command=self._remember).pack(side="left")
-        ttk.Button(r, text="Kayıtlı seçimleri sıfırla", command=self._reset).pack(side="right")
+        ttk.Button(r, text=_("Kayıtlı seçimleri sıfırla"), command=self._reset).pack(side="right")
+        r = ttk.Frame(body)
+        r.pack(fill="x", pady=(10, 0))
+        ttk.Label(r, text="Dil / Language").pack(side="left")
+        self.lang = tk.StringVar(value=i18n.LANGUAGES[app.language])
+        cb = ttk.Combobox(r, textvariable=self.lang, values=list(i18n.LANGUAGES.values()), state="readonly", width=12)
+        cb.pack(side="left", padx=10)
+        cb.bind("<<ComboboxSelected>>", lambda e: self._language())
 
         ttk.Separator(body).pack(fill="x", pady=12)
         ttk.Label(body, text="Windows", style="Section.TLabel").pack(anchor="w")
@@ -223,7 +232,7 @@ class SettingsDialog(tk.Toplevel):
         self.win_rows.pack(fill="x", pady=(6, 0))
         self._win_rows()
 
-        ttk.Button(body, text="Kapat", style="Accent.TButton", command=self.destroy).pack(anchor="e", pady=(16, 0))
+        ttk.Button(body, text=_("Kapat"), style="Accent.TButton", command=self.destroy).pack(anchor="e", pady=(16, 0))
         self.grab_set()
 
     def _set_all(self, keys):
@@ -234,7 +243,7 @@ class SettingsDialog(tk.Toplevel):
     def _apply(self):
         vis = [k for k, v in self.checks.items() if v.get()]
         if not vis:
-            messagebox.showwarning("En az bir araç", "En az bir aracı açık bırakın.", parent=self)
+            messagebox.showwarning(_("En az bir araç"), _("En az bir aracı açık bırakın."), parent=self)
             self.checks["merge"].set(True)
             vis = ["merge"]
         self.app.set_visible(vis)
@@ -244,26 +253,37 @@ class SettingsDialog(tk.Toplevel):
         self.app.persist()
 
     def _reset(self):
-        if messagebox.askyesno("Sıfırla", "Kayıtlı seçimler silinsin mi? (Uygulama bir sonraki açılışta varsayılanlarla gelir.)",
+        if messagebox.askyesno(_("Sıfırla"), _("Kayıtlı seçimler silinsin mi? (Uygulama bir sonraki açılışta varsayılanlarla gelir.)"),
                                parent=self):
             self.app.saved_tabs = {}
             self.app.reset_tabs = True
             self.app.persist()
 
+    def _language(self):
+        code = next(k for k, v in i18n.LANGUAGES.items() if v == self.lang.get())
+        if code == self.app.language:
+            return
+        self.app.language = code
+        self.app.persist()
+        if messagebox.askyesno("Dil / Language", "Dil değişikliği için uygulama yeniden başlatılsın mı?\n\n"
+                               "Restart the app now to apply the new language?", parent=self):
+            self.destroy()
+            self.app.restart()
+
     def _win_rows(self):
         for w in self.win_rows.winfo_children():
             w.destroy()
         rows = [
-            ("PDF'lere sağ tıklayınca 'PDF Araçları ile …' seçenekleri", shell_integration.is_installed(),
+            (_("PDF'lere sağ tıklayınca 'PDF Araçları ile …' seçenekleri"), shell_integration.is_installed(),
              self._toggle_menu),
-            ("Masaüstü kısayolu", shell_integration.has_shortcut("desktop"), lambda: self._toggle_sc("desktop")),
-            ("Başlat menüsü kısayolu", shell_integration.has_shortcut("start"), lambda: self._toggle_sc("start")),
+            (_("Masaüstü kısayolu"), shell_integration.has_shortcut("desktop"), lambda: self._toggle_sc("desktop")),
+            (_("Başlat menüsü kısayolu"), shell_integration.has_shortcut("start"), lambda: self._toggle_sc("start")),
         ]
         for text, on, cmd in rows:
             r = ttk.Frame(self.win_rows)
             r.pack(fill="x", pady=3)
             ttk.Label(r, text=("✓  " if on else "–  ") + text).pack(side="left")
-            ttk.Button(r, text="Kaldır" if on else "Ekle", width=9, command=cmd).pack(side="right")
+            ttk.Button(r, text=_("Kaldır") if on else _("Ekle"), width=9, command=cmd).pack(side="right")
 
     def _toggle_menu(self):
         try:
@@ -272,7 +292,7 @@ class SettingsDialog(tk.Toplevel):
             else:
                 shell_integration.install()
         except OSError as e:
-            messagebox.showerror("Hata", str(e), parent=self)
+            messagebox.showerror(_("Hata"), str(e), parent=self)
         self._win_rows()
 
     def _toggle_sc(self, where):
@@ -282,7 +302,7 @@ class SettingsDialog(tk.Toplevel):
             else:
                 shell_integration.make_shortcut(where)
         except Exception as e:
-            messagebox.showerror("Hata", f"Kısayol oluşturulamadı: {e}", parent=self)
+            messagebox.showerror(_("Hata"), _("Kısayol oluşturulamadı: {e}").format(e=e), parent=self)
         self._win_rows()
 
 
@@ -291,7 +311,7 @@ class App(TkinterDnD.Tk):
     def __init__(self, initial: tuple[str, list[str]] | None = None):
         super().__init__()
         self.settings = load_settings()
-        self.title("PDF Araçları")
+        self.title(_("PDF Araçları"))
         self.geometry(self.settings.get("geometry") or "1240x860")
         self.minsize(1080, 700)
         try:
@@ -300,7 +320,10 @@ class App(TkinterDnD.Tk):
             pass
         set_theme(self, load_theme())
         self.remember: bool = self.settings.get("remember", True)
-        self.saved_tabs: dict = self.settings.get("tabs", {}) if self.remember else {}
+        self.language = i18n.LANG
+        self.tabs_key = f"tabs_{i18n.LANG}"
+        saved = self.settings.get(self.tabs_key) or (self.settings.get("tabs", {}) if i18n.LANG == "tr" else {})
+        self.saved_tabs: dict = saved if self.remember else {}
         self.reset_tabs = False
         vis = [k for k in self.settings.get("visible", list(TOOLS)) if k in TOOLS]
         new = [k for k in TOOLS if k not in self.settings.get("known", list(TOOLS))]
@@ -308,10 +331,10 @@ class App(TkinterDnD.Tk):
 
         head = ttk.Frame(self, padding=(22, 12, 22, 8))
         head.pack(fill="x")
-        ttk.Label(head, text="📑  PDF Araçları", style="Title.TLabel").pack(side="left")
+        ttk.Label(head, text="📑  " + _("PDF Araçları"), style="Title.TLabel").pack(side="left")
         self.theme_btn = ttk.Button(head, command=self.toggle_theme, width=12)
         self.theme_btn.pack(side="right")
-        ttk.Button(head, text="⚙  Ayarlar", command=self.open_settings).pack(side="right", padx=8)
+        ttk.Button(head, text="⚙  " + _("Ayarlar"), command=self.open_settings).pack(side="right", padx=8)
 
         body = ttk.Frame(self)
         body.pack(fill="both", expand=True)
@@ -363,7 +386,7 @@ class App(TkinterDnD.Tk):
             self.tabs[self.current].pack_forget()
         t.pack(fill="both", expand=True)
         self.current = key
-        _, title, desc = TOOLS[key]
+        _cls, title, desc = TOOLS[key]
         self.tool_title.configure(text=title)
         self.tool_desc.configure(text=desc)
         self.sidebar.select(key)
@@ -396,7 +419,7 @@ class App(TkinterDnD.Tk):
 
     def persist(self):
         d = load_settings()
-        d.update({"theme": Theme.name, "visible": self.visible, "known": list(TOOLS),
+        d.update({"theme": Theme.name, "visible": self.visible, "known": list(TOOLS), "language": self.language,
                   "remember": self.remember, "last": self.current})
         try:
             if self.state() == "normal":
@@ -410,10 +433,19 @@ class App(TkinterDnD.Tk):
                     tabs[key] = {n: v.get() for n, v in tab_vars(t).items()}
                 except tk.TclError:
                     pass
-            d["tabs"] = tabs
+            d[self.tabs_key] = tabs
         else:
-            d.pop("tabs", None)
+            d.pop(self.tabs_key, None)
+        d.pop("tabs", None)  # eski (dil öncesi) kayıt
         save_settings(d)
+
+    def restart(self):
+        """Dil değişikliği için uygulamayı yeniden başlatır."""
+        import subprocess
+
+        self.on_close()
+        subprocess.Popen([shell_integration.gui_python(), str(shell_integration.LAUNCHER)],
+                         cwd=str(shell_integration.ROOT))
 
     def on_close(self):
         w = self.tabs.get("watch")
@@ -441,7 +473,7 @@ class App(TkinterDnD.Tk):
 
     # ----- tema / ayarlar -----
     def _update_theme_btn(self):
-        self.theme_btn.configure(text="Koyu tema" if Theme.name == "light" else "Açık tema")
+        self.theme_btn.configure(text=_("Koyu tema") if Theme.name == "light" else _("Açık tema"))
 
     def toggle_theme(self):
         set_theme(self, "dark" if Theme.name == "light" else "light")

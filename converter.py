@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import Callable, Optional, Sequence
 
 import merger
+from i18n import _
 
 
 # pdf2docx her sayfa için INFO satırı basıyor; sessizleştir.
@@ -63,7 +64,7 @@ def _open_fitz(pdf: str, password: Optional[str]):
     try:
         doc = pymupdf.open(pdf)
     except Exception as e:
-        raise ConvertError(f"'{Path(pdf).name}' açılamadı: {e}") from e
+        raise ConvertError(_("'{name}' açılamadı: {e}").format(name=Path(pdf).name, e=e)) from e
     if doc.needs_pass and not doc.authenticate(password or ""):
         doc.close()
         raise merger.PasswordRequired(pdf)
@@ -85,7 +86,7 @@ def _atomic_save(write: Callable[[str], None], out: str) -> str:
     try:
         write(tmp)
         if os.path.getsize(tmp) == 0:
-            raise ConvertError("Çıktı boş üretildi.")
+            raise ConvertError(_("Çıktı boş üretildi."))
         os.replace(tmp, out)
     finally:
         if os.path.exists(tmp):
@@ -109,7 +110,7 @@ def pdf_to_docx(pdf: str, out_dir: str, password: Optional[str] = None,
         try:
             cv.convert(tmp, pages=pages)
         except Exception as e:
-            raise ConvertError(f"'{Path(pdf).name}' Word'e çevrilemedi: {e}") from e
+            raise ConvertError(_("'{name}' Word'e çevrilemedi: {e}").format(name=Path(pdf).name, e=e)) from e
         finally:
             cv.close()
 
@@ -129,12 +130,13 @@ def pdf_to_images(pdf: str, out_dir: str, fmt: str = "png", dpi: int = 150,
         # Çok sayfalıysa kendi alt klasörüne koy, dağınıklık olmasın.
         target = out_dir
         if len(pages) > 1:
-            target = unique_path(os.path.join(out_dir, Path(pdf).stem + "_sayfalar"))
+            target = unique_path(os.path.join(out_dir, Path(pdf).stem + _("_sayfalar")))
             os.makedirs(target)
         outs = []
         for idx in pages:
             pix = doc[idx].get_pixmap(dpi=dpi, alpha=False)
-            out = unique_path(os.path.join(target, f"{Path(pdf).stem}_sayfa{idx + 1:0{width}d}.{fmt}"))
+            name = _("{stem}_sayfa{num}").format(stem=Path(pdf).stem, num=f"{idx + 1:0{width}d}")
+            out = unique_path(os.path.join(target, f"{name}.{fmt}"))
             pix.save(out)
             outs.append(out)
         return outs
@@ -151,10 +153,11 @@ def pdf_to_text(pdf: str, out_dir: str, password: Optional[str] = None,
         chunks = [doc[i].get_text("text") for i in pages]
     finally:
         doc.close()
-    text = "\n\n".join(f"--- Sayfa {i + 1} ---\n{t}" for i, t in zip(pages, chunks))
+    text = "\n\n".join(_("--- Sayfa {n} ---").format(n=i + 1) + "\n" + t for i, t in zip(pages, chunks))
     if not "".join(chunks).strip():
         raise ConvertError(
-            f"'{Path(pdf).name}' içinde metin yok (taranmış/resim PDF olabilir; OCR gerekir)."
+            _("'{name}' içinde metin yok (taranmış/resim PDF olabilir; OCR gerekir).").format(
+                name=Path(pdf).name)
         )
 
     def write(tmp: str):
@@ -169,7 +172,7 @@ def images_to_pdf(images: Sequence[str], out_pdf: str) -> str:
     import pymupdf
 
     if not images:
-        raise ConvertError("Resim yok.")
+        raise ConvertError(_("Resim yok."))
     result = pymupdf.open()
 
     def write(tmp: str):
@@ -183,7 +186,7 @@ def images_to_pdf(images: Sequence[str], out_pdf: str) -> str:
                 with pymupdf.open("pdf", data) as pdoc:
                     result.insert_pdf(pdoc)
             except Exception as e:
-                raise ConvertError(f"'{Path(img).name}' eklenemedi: {e}") from e
+                raise ConvertError(_("'{name}' eklenemedi: {e}").format(name=Path(img).name, e=e)) from e
         result.save(tmp, garbage=3, deflate=True)
 
     try:
@@ -213,13 +216,13 @@ def heic_to_jpg(path: str, out_dir: str, quality: int = 92) -> str:
     from PIL import Image, ImageOps
 
     if not register_heif():
-        raise ConvertError("HEIC desteği için: python -m pip install pillow-heif")
+        raise ConvertError(_("HEIC desteği için: python -m pip install pillow-heif"))
     try:
         with Image.open(path) as im:
             im = ImageOps.exif_transpose(im).convert("RGB")
             icc = im.info.get("icc_profile")
     except Exception as e:
-        raise ConvertError(f"'{Path(path).name}' açılamadı: {e}") from e
+        raise ConvertError(_("'{name}' açılamadı: {e}").format(name=Path(path).name, e=e)) from e
 
     def write(tmp: str):
         im.save(tmp, "JPEG", quality=quality, optimize=True, progressive=True,
@@ -254,7 +257,7 @@ def office_to_pdf(path: str, out_dir: str) -> str:
         return docx_to_pdf(path, out_dir)
     kind = "excel" if ext in EXCEL_EXTS else "ppt" if ext in PPT_EXTS else None
     if kind is None:
-        raise ConvertError(f"Desteklenmeyen dosya: {Path(path).name}")
+        raise ConvertError(_("Desteklenmeyen dosya: {name}").format(name=Path(path).name))
     out = unique_path(os.path.join(out_dir, Path(path).stem + ".pdf"))
     soffice = _find_soffice()
 
@@ -265,7 +268,7 @@ def office_to_pdf(path: str, out_dir: str) -> str:
                 r = subprocess.run([soffice, "--headless", "--convert-to", "pdf", "--outdir", td, path],
                                    capture_output=True, text=True, timeout=300)
                 if not os.path.exists(produced):
-                    raise ConvertError(f"LibreOffice çeviremedi: {r.stderr or r.stdout}")
+                    raise ConvertError(_("LibreOffice çeviremedi: {err}").format(err=r.stderr or r.stdout))
             else:
                 _office_com(kind, os.path.abspath(path), produced)
             shutil.move(produced, tmp)
@@ -278,7 +281,7 @@ def _office_com(kind: str, src: str, produced: str):
         import pythoncom
         import win32com.client
     except ImportError as e:
-        raise ConvertError("Microsoft Office ya da LibreOffice gerekli.") from e
+        raise ConvertError(_("Microsoft Office ya da LibreOffice gerekli.")) from e
     pythoncom.CoInitialize()
     app = None
     try:
@@ -299,12 +302,13 @@ def _office_com(kind: str, src: str, produced: str):
             finally:
                 pres.Close()
         if not os.path.exists(produced):
-            raise ConvertError("Office PDF üretemedi.")
+            raise ConvertError(_("Office PDF üretemedi."))
     except ConvertError:
         raise
     except Exception as e:
         name = "Excel" if kind == "excel" else "PowerPoint"
-        raise ConvertError(f"{name} → PDF çevrilemedi: {type(e).__name__}: {e}") from e
+        raise ConvertError(_("{app} → PDF çevrilemedi: {err}").format(
+            app=name, err=f"{type(e).__name__}: {e}")) from e
     finally:
         if app is not None:
             try:
@@ -352,7 +356,7 @@ def docx_to_pdf(doc: str, out_dir: str) -> str:
                 )
                 produced = os.path.join(td, Path(doc).stem + ".pdf")
                 if not os.path.exists(produced):
-                    raise ConvertError(f"LibreOffice çeviremedi: {r.stderr or r.stdout}")
+                    raise ConvertError(_("LibreOffice çeviremedi: {err}").format(err=r.stderr or r.stdout))
                 shutil.move(produced, tmp)
         else:
             # Word COM, çalıştığı iş parçacığında başlatılmalı (arayüz thread'i değil).
@@ -371,14 +375,14 @@ def docx_to_pdf(doc: str, out_dir: str) -> str:
                     produced = os.path.join(td, Path(doc).stem + ".pdf")
                     convert(os.path.abspath(doc), produced)
                     if not os.path.exists(produced):
-                        raise ConvertError("Word PDF üretemedi.")
+                        raise ConvertError(_("Word PDF üretemedi."))
                     shutil.move(produced, tmp)
             except ConvertError:
                 raise
             except Exception as e:
                 raise ConvertError(
-                    "Word → PDF çevrilemedi (Microsoft Word veya LibreOffice kurulu olmalı). "
-                    f"{type(e).__name__}: {e}"
+                    _("Word → PDF çevrilemedi (Microsoft Word veya LibreOffice kurulu olmalı). {err}").format(
+                        err=f"{type(e).__name__}: {e}")
                 ) from e
             finally:
                 if pythoncom:

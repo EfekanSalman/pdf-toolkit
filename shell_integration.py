@@ -15,21 +15,23 @@ import time
 import uuid
 from pathlib import Path
 
+from i18n import _
+
 ROOT = Path(__file__).resolve().parent
 LAUNCHER = ROOT / "PDFAraclari.pyw"
 BASE = r"Software\Classes\SystemFileAssociations\.pdf\shell"
 PREFIX = "PDFAraclari_"
 VERBS = [
-    ("merge", "PDF Araçları ile birleştir"),
-    ("convert", "PDF Araçları ile dönüştür"),
-    ("compress", "PDF Araçları ile sıkıştır"),
-    ("split", "PDF Araçları ile böl"),
-    ("editor", "PDF Araçları ile sayfaları düzenle"),
-    ("redact", "PDF Araçları ile karart (sansür)"),
-    ("privacy", "PDF Araçları ile gizli bilgileri temizle"),
+    ("merge", _("PDF Araçları ile birleştir")),
+    ("convert", _("PDF Araçları ile dönüştür")),
+    ("compress", _("PDF Araçları ile sıkıştır")),
+    ("split", _("PDF Araçları ile böl")),
+    ("editor", _("PDF Araçları ile sayfaları düzenle")),
+    ("redact", _("PDF Araçları ile karart (sansür)")),
+    ("privacy", _("PDF Araçları ile gizli bilgileri temizle")),
 ]
 ICON = ROOT / "app.ico"
-SHORTCUT_NAME = "PDF Araçları.lnk"
+SHORTCUT_NAME = _("PDF Araçları") + ".lnk"
 
 
 # ----------------------------------------------------------- simge ve kısayollar
@@ -63,9 +65,17 @@ def shortcut_path(where: str) -> Path:
     return _shell_folder(where) / SHORTCUT_NAME
 
 
+ALL_SHORTCUT_NAMES = ("PDF Araçları.lnk", "PDF Toolkit.lnk")  # dil değişse de eski kısayol bulunur
+
+
+def _existing_shortcuts(where: str) -> list[Path]:
+    folder = _shell_folder(where)
+    return [folder / n for n in ALL_SHORTCUT_NAMES if (folder / n).exists()]
+
+
 def has_shortcut(where: str) -> bool:
     try:
-        return shortcut_path(where).exists()
+        return bool(_existing_shortcuts(where))
     except Exception:
         return False
 
@@ -89,11 +99,10 @@ def make_shortcut(where: str) -> str:
 
 
 def remove_shortcut(where: str) -> bool:
-    p = shortcut_path(where)
-    if p.exists():
+    found = _existing_shortcuts(where)
+    for p in found:
         p.unlink()
-        return True
-    return False
+    return bool(found)
 
 
 def gui_python() -> str:
@@ -129,7 +138,7 @@ def uninstall(base: str = BASE) -> int:
     import winreg
 
     removed = 0
-    for tab, _ in VERBS:
+    for tab, _label in VERBS:
         path = f"{base}\\{PREFIX}{tab}"
         for sub in (path + r"\command", path):
             try:

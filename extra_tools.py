@@ -21,6 +21,7 @@ from typing import Callable, Optional
 import pymupdf
 
 from converter import ConvertError, _atomic_save, _open_fitz, _pages, unique_path
+from i18n import _
 from pdftools import font_path
 
 Say = Optional[Callable[[str], None]]
@@ -65,12 +66,12 @@ def _luhn(s: str) -> bool:
 
 # anahtar -> (ad, düzenli ifade, doğrulama)
 PATTERNS = {
-    "tc": ("TC kimlik no", re.compile(r"(?<!\d)[1-9]\d{10}(?!\d)"), _tc_ok),
+    "tc": (_("TC kimlik no"), re.compile(r"(?<!\d)[1-9]\d{10}(?!\d)"), _tc_ok),
     "iban": ("IBAN", re.compile(r"\b[A-Z]{2}\d{2}(?: ?[A-Z0-9]{4}){3,7}(?: ?[A-Z0-9]{1,3})?\b"), None),
-    "phone": ("Telefon", re.compile(
+    "phone": (_("Telefon"), re.compile(
         r"(?<![\d+])(?:\+90[ -]?|0)?\(?[2-5]\d{2}\)?[ -]?\d{3}[ -]?\d{2}[ -]?\d{2}(?!\d)"), None),
-    "email": ("E-posta", re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+"), None),
-    "card": ("Kart no", re.compile(r"(?<!\d)(?:\d[ -]?){12,18}\d(?!\d)"), _luhn),
+    "email": (_("E-posta"), re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+"), None),
+    "card": (_("Kart no"), re.compile(r"(?<!\d)(?:\d[ -]?){12,18}\d(?!\d)"), _luhn),
 }
 
 
@@ -93,14 +94,14 @@ def redact_pdf(pdf: str, out_dir: str, *, terms: list[str] = (), patterns: list[
     terms = [t.strip() for t in terms if t and t.strip()]
     areas = areas or {}
     if not terms and not patterns and not areas:
-        raise ConvertError("Karartılacak bir şey seçilmedi (kelime, kalıp ya da alan).")
+        raise ConvertError(_("Karartılacak bir şey seçilmedi (kelime, kalıp ya da alan)."))
     doc = _open_fitz(pdf, password)
     try:
         kinds: Counter = Counter()
         has_text = False
         for i, page in enumerate(doc):
             if say and i % 5 == 0:
-                say(f"{Path(pdf).name}: sayfa {i + 1}/{len(doc)} taranıyor")
+                say(_("{name}: sayfa {i}/{n} taranıyor").format(name=Path(pdf).name, i=i + 1, n=len(doc)))
             # Bölünmez boşluk / yumuşak tire gibi karakterler kalıpları kaçırtmasın
             text = page.get_text("text").replace("\xa0", " ").replace("\xad", "-").replace(" ", " ")
             has_text = has_text or bool(text.strip())
@@ -108,7 +109,7 @@ def redact_pdf(pdf: str, out_dir: str, *, terms: list[str] = (), patterns: list[
             for t in terms:
                 q = page.search_for(t, quads=True)
                 hits += q
-                kinds["Kelime"] += len(q)
+                kinds[_("Kelime")] += len(q)
             for key in patterns:
                 name, rx, ok = PATTERNS[key]
                 found = {m.group(0) for m in rx.finditer(text) if ok is None or ok(m.group(0))}
@@ -120,7 +121,7 @@ def redact_pdf(pdf: str, out_dir: str, *, terms: list[str] = (), patterns: list[
                 r = page.rect
                 vis = pymupdf.Rect(fr[0] * r.width, fr[1] * r.height, fr[2] * r.width, fr[3] * r.height)
                 hits.append(_vis_to_unrot(page, vis))
-                kinds["Elle seçilen alan"] += 1
+                kinds[_("Elle seçilen alan")] += 1
             for h in hits:
                 page.add_redact_annot(h, fill=fill)
             if hits:
@@ -132,20 +133,22 @@ def redact_pdf(pdf: str, out_dir: str, *, terms: list[str] = (), patterns: list[
         for page in doc:
             for t in terms:
                 if page.search_for(t):
-                    raise ConvertError(f"'{t}' sayfa {page.number + 1}'de silinemedi; dosya kaydedilmedi.")
+                    raise ConvertError(_("'{term}' sayfa {page}'de silinemedi; dosya kaydedilmedi.").format(
+                        term=t, page=page.number + 1))
         if clean_meta:
             doc.set_metadata({})
             doc.del_xml_metadata()
-        out = _atomic_save(lambda tmp: _save(doc, tmp), _out(pdf, out_dir, "_karartilmis"))
+        out = _atomic_save(lambda tmp: _save(doc, tmp), _out(pdf, out_dir, _("_karartilmis")))
         return RedactResult(out, count, kinds, no_text=not has_text)
     finally:
         doc.close()
 
 
 # =============================================================== BİLGİ TEMİZLEME
-META_FIELDS = {"title": "Başlık", "author": "Yazar", "subject": "Konu", "keywords": "Anahtar kelimeler",
-               "creator": "Oluşturan program", "producer": "Üretici", "creationDate": "Oluşturma tarihi",
-               "modDate": "Değiştirme tarihi"}
+META_FIELDS = {"title": _("Başlık"), "author": _("Yazar"), "subject": _("Konu"),
+               "keywords": _("Anahtar kelimeler"), "creator": _("Oluşturan program"),
+               "producer": _("Üretici"), "creationDate": _("Oluşturma tarihi"),
+               "modDate": _("Değiştirme tarihi")}
 
 
 def pdf_info(pdf: str, password: Optional[str] = None) -> dict:
@@ -154,9 +157,9 @@ def pdf_info(pdf: str, password: Optional[str] = None) -> dict:
         md = {k: v for k, v in (doc.metadata or {}).items() if k in META_FIELDS and v}
         extra = []
         if doc.get_xml_metadata():
-            extra.append("XMP")
+            extra.append(_("XMP"))
         if doc.embfile_count():
-            extra.append(f"{doc.embfile_count()} ekli dosya")
+            extra.append(_("{n} ekli dosya").format(n=doc.embfile_count()))
         return {"meta": md, "extra": extra}
     finally:
         doc.close()
@@ -182,7 +185,7 @@ def clean_pdf(pdf: str, out_dir: str, *, edit: Optional[dict] = None, attachment
                           hidden_text=False, javascript=javascript, metadata=False, redactions=False,
                           remove_links=False, reset_fields=False, reset_responses=False,
                           thumbnails=False, xml_metadata=False)
-        return _atomic_save(lambda tmp: _save(doc, tmp), _out(pdf, out_dir, "_temiz"))
+        return _atomic_save(lambda tmp: _save(doc, tmp), _out(pdf, out_dir, _("_temiz")))
     finally:
         doc.close()
 
@@ -202,21 +205,21 @@ def image_meta_summary(path: str) -> str:
     found = []
     try:
         if ex.get_ifd(_GPS):
-            found.append("📍 konum")
+            found.append(_("📍 konum"))
     except Exception:
         pass
     if ex.get(0x010F) or ex.get(0x0110):
-        found.append("kamera")
+        found.append(_("kamera"))
     if ex.get(0x0132) or (ex.get_ifd(_EXIF_IFD) or {}).get(0x9003):
-        found.append("tarih")
+        found.append(_("tarih"))
     if any(k for k in im.info if "xmp" in k.lower()) or b"http://ns.adobe.com/xap" in _head(path):
-        found.append("XMP")
+        found.append(_("XMP"))
     if getattr(im, "text", None):
-        found.append("metin")
+        found.append(_("metin"))
     harmless = {_ORIENT, 0x011A, 0x011B, 0x0128, 0x0213}  # yön, çözünürlük: kişisel değil
     if not found and set(ex.keys()) - harmless:
-        found.append("EXIF")
-    return ", ".join(found) if found else "temiz"
+        found.append(_("EXIF"))
+    return ", ".join(found) if found else _("temiz")
 
 
 def _head(path: str, n: int = 65536) -> bytes:
@@ -228,7 +231,7 @@ def _jpeg_strip(data: bytes, gps_only: bool) -> bytes:
     from PIL import Image
 
     if data[:2] != b"\xff\xd8":
-        raise ConvertError("Geçerli bir JPEG değil.")
+        raise ConvertError(_("Geçerli bir JPEG değil."))
     exif = Image.open(io.BytesIO(data)).getexif()
     new_exif = None
     if gps_only:
@@ -243,7 +246,7 @@ def _jpeg_strip(data: bytes, gps_only: bool) -> bytes:
     i, put_exif = 2, new_exif is not None
     while i < len(data):
         if data[i] != 0xFF:
-            raise ConvertError("JPEG yapısı okunamadı.")
+            raise ConvertError(_("JPEG yapısı okunamadı."))
         while data[i + 1] == 0xFF:  # dolgu baytları
             i += 1
         marker = data[i + 1]
@@ -279,7 +282,7 @@ _PNG_DROP = {b"eXIf", b"tEXt", b"zTXt", b"iTXt", b"tIME"}
 
 def _png_strip(data: bytes, gps_only: bool) -> bytes:
     if data[:8] != b"\x89PNG\r\n\x1a\n":
-        raise ConvertError("Geçerli bir PNG değil.")
+        raise ConvertError(_("Geçerli bir PNG değil."))
     out, i = [data[:8]], 8
     while i < len(data):
         ln = struct.unpack(">I", data[i:i + 4])[0]
@@ -298,7 +301,7 @@ def _png_strip(data: bytes, gps_only: bool) -> bytes:
 
 def _webp_strip(data: bytes) -> bytes:
     if data[:4] != b"RIFF" or data[8:12] != b"WEBP":
-        raise ConvertError("Geçerli bir WebP değil.")
+        raise ConvertError(_("Geçerli bir WebP değil."))
     chunks, i = [], 12
     while i + 8 <= len(data):
         typ = data[i:i + 4]
@@ -330,7 +333,7 @@ def strip_image_meta(path: str, out_dir: str, gps_only: bool = False) -> tuple[s
     elif ext == ".webp":
         new = _webp_strip(data)
         if gps_only:
-            note = "WebP'de konum ayrı silinemediği için tüm EXIF silindi"
+            note = _("WebP'de konum ayrı silinemediği için tüm EXIF silindi")
     elif ext in (".tif", ".tiff", ".bmp", ".gif"):
         im = Image.open(path)
         buf = io.BytesIO()
@@ -338,22 +341,22 @@ def strip_image_meta(path: str, out_dir: str, gps_only: bool = False) -> tuple[s
         im.save(buf, im.format, **kw)
         new = buf.getvalue()
     else:
-        raise ConvertError(f"{ext} biçiminde bilgi silme desteklenmiyor. Resim sekmesinden JPG/WebP'ye "
-                           "çevirirseniz bilgiler zaten silinir.")
+        raise ConvertError(_("{ext} biçiminde bilgi silme desteklenmiyor. Resim sekmesinden JPG/WebP'ye "
+                             "çevirirseniz bilgiler zaten silinir.").format(ext=ext))
     try:
         with Image.open(io.BytesIO(new)) as chk:
             chk.load()  # bozulmadığını doğrula
             if chk.getexif().get_ifd(_GPS):
-                raise ConvertError("Konum bilgisi silinemedi.")
+                raise ConvertError(_("Konum bilgisi silinemedi."))
     except ConvertError:
         raise
     except Exception as e:
-        raise ConvertError(f"Temizlenen resim doğrulanamadı: {e}") from e
+        raise ConvertError(_("Temizlenen resim doğrulanamadı: {e}").format(e=e)) from e
 
     def write(tmp: str):
         Path(tmp).write_bytes(new)
 
-    return _atomic_save(write, _out(path, out_dir, "_temiz", ext)), note
+    return _atomic_save(write, _out(path, out_dir, _("_temiz"), ext)), note
 
 
 # =============================================================== SAYFA DÜZENİ
@@ -372,7 +375,7 @@ def nup_pdf(pdf: str, out_dir: str, per_sheet: int = 2, paper: str = "A4", range
     """Bir kâğıda birden çok sayfa (2, 4, 6, 9, 16). Yön ve ızgara en büyük ölçeği verecek şekilde seçilir."""
     grids = {2: (2, 1), 4: (2, 2), 6: (3, 2), 8: (4, 2), 9: (3, 3), 16: (4, 4)}
     if per_sheet not in grids:
-        raise ConvertError("Sayfa sayısı 2, 4, 6, 8, 9 ya da 16 olmalı.")
+        raise ConvertError(_("Sayfa sayısı 2, 4, 6, 8, 9 ya da 16 olmalı."))
     src, idx = _src_pages(pdf, password, ranges)
     out = pymupdf.open()
     try:
@@ -387,7 +390,7 @@ def nup_pdf(pdf: str, out_dir: str, per_sheet: int = 2, paper: str = "A4", range
                 scale = min(cw / aspect, ch)  # yüksekliğe göre sığan
                 if not best or scale > best[0]:
                     best = (scale, W, H, c, r, cw, ch)
-        _, W, H, c, r, cw, ch = best
+        _scale, W, H, c, r, cw, ch = best
         for k in range(0, len(idx), per_sheet):
             sheet = out.new_page(width=W, height=H)
             for j, pno in enumerate(idx[k:k + per_sheet]):
@@ -397,7 +400,7 @@ def nup_pdf(pdf: str, out_dir: str, per_sheet: int = 2, paper: str = "A4", range
                 sheet.show_pdf_page(cell, src, pno)
                 if border:
                     sheet.draw_rect(cell, color=(0.75, 0.75, 0.75), width=0.5)
-        return _atomic_save(lambda tmp: _save(out, tmp), _out(pdf, out_dir, f"_{per_sheet}li"))
+        return _atomic_save(lambda tmp: _save(out, tmp), _out(pdf, out_dir, _("_{n}li").format(n=per_sheet)))
     finally:
         out.close()
         src.close()
@@ -452,7 +455,7 @@ def crop_pdf(pdf: str, out_dir: str, *, auto: bool = True, margins_mm=(10, 10, 1
                 if bb:
                     boxes[key] = bb if key not in boxes else boxes[key] | bb
             if not boxes:
-                raise ConvertError("Sayfalar boş görünüyor, kırpılacak içerik bulunamadı.")
+                raise ConvertError(_("Sayfalar boş görünüyor, kırpılacak içerik bulunamadı."))
             pad = pad_mm * MM
         for i in idx:
             page = doc[i]
@@ -466,11 +469,11 @@ def crop_pdf(pdf: str, out_dir: str, *, auto: bool = True, margins_mm=(10, 10, 1
                 t, rg, b, lf = (v * MM for v in margins_mm)
                 vis = pymupdf.Rect(lf, t, r.width - rg, r.height - b)
                 if vis.is_empty or vis.width < 36 or vis.height < 36:
-                    raise ConvertError("Kırpma payları sayfadan büyük.")
+                    raise ConvertError(_("Kırpma payları sayfadan büyük."))
             un = _vis_to_unrot(page, vis)
             cb = page.cropbox
             page.set_cropbox(pymupdf.Rect(un.x0 + cb.x0, un.y0 + cb.y0, un.x1 + cb.x0, un.y1 + cb.y0) & page.mediabox)
-        return _atomic_save(lambda tmp: _save(doc, tmp), _out(pdf, out_dir, "_kirpilmis"))
+        return _atomic_save(lambda tmp: _save(doc, tmp), _out(pdf, out_dir, _("_kirpilmis")))
     finally:
         doc.close()
 
@@ -496,7 +499,7 @@ def booklet_pdf(pdf: str, out_dir: str, paper: str = "A4", password: Optional[st
                 if pno < n:
                     x0 = k * W / 2
                     sheet.show_pdf_page(pymupdf.Rect(x0 + m, m, x0 + W / 2 - m, H - m), src, pno)
-        return _atomic_save(lambda tmp: _save(out, tmp), _out(pdf, out_dir, "_kitapcik"))
+        return _atomic_save(lambda tmp: _save(out, tmp), _out(pdf, out_dir, _("_kitapcik")))
     finally:
         out.close()
         src.close()
@@ -532,12 +535,12 @@ def compare_pdfs(old: str, new: str, out_dir: str, pw_old: Optional[str] = None,
     rep = pymupdf.open()
     try:
         if say:
-            say("Metin okunuyor…")
+            say(_("Metin okunuyor…"))
         wa, wb = _words(a), _words(b)
         if not wa and not wb:
-            raise ConvertError("İki dosyada da metin yok (taranmış olabilir; önce OCR uygulayın).")
+            raise ConvertError(_("İki dosyada da metin yok (taranmış olabilir; önce OCR uygulayın)."))
         if say:
-            say(f"Karşılaştırılıyor ({len(wa)} / {len(wb)} kelime)…")
+            say(_("Karşılaştırılıyor ({a} / {b} kelime)…").format(a=len(wa), b=len(wb)))
         sm = difflib.SequenceMatcher(None, [w[2] for w in wa], [w[2] for w in wb], autojunk=False)
         changes, nd, ni = [], 0, 0
         red, green = (0.95, 0.25, 0.25), (0.2, 0.8, 0.35)
@@ -547,13 +550,13 @@ def compare_pdfs(old: str, new: str, out_dir: str, pw_old: Optional[str] = None,
             da, db = wa[i1:i2], wb[j1:j2]
             nd += len(da)
             ni += len(db)
-            for pno, rect, _ in da:
+            for pno, rect, _w in da:
                 a[pno].draw_rect(rect, color=None, fill=red, fill_opacity=0.35, overlay=True)
-            for pno, rect, _ in db:
+            for pno, rect, _w in db:
                 b[pno].draw_rect(rect, color=None, fill=green, fill_opacity=0.35, overlay=True)
             page = (db[0][0] if db else da[0][0]) + 1
-            kind = {"delete": "Silindi", "insert": "Eklendi", "replace": "Değişti"}[tag]
-            txt = f"Sayfa {page} — {kind}: "
+            kind = {"delete": _("Silindi"), "insert": _("Eklendi"), "replace": _("Değişti")}[tag]
+            txt = _("Sayfa {page} — {kind}: ").format(page=page, kind=kind)
             if tag == "replace":
                 txt += f"“{_excerpt(da)}” → “{_excerpt(db)}”"
             else:
@@ -571,20 +574,21 @@ def compare_pdfs(old: str, new: str, out_dir: str, pw_old: Optional[str] = None,
             w2 = rb.width if rb else ra.width
             h = max(r.height for r in (ra, rb) if r)
             page = rep.new_page(width=w1 + w2 + 3 * m, height=h + head + m)
-            for k, (doc, r, x0, label) in enumerate(((a, ra, m, "ESKİ: " + Path(old).name),
-                                                     (b, rb, 2 * m + w1, "YENİ: " + Path(new).name))):
+            for k, (doc, r, x0, label) in enumerate(((a, ra, m, _("ESKİ: ") + Path(old).name),
+                                                     (b, rb, 2 * m + w1, _("YENİ: ") + Path(new).name))):
                 kw = {"fontfile": fp, "fontname": "F0"} if fp else {}
-                page.insert_text((x0, 22), f"{label}  •  sayfa {i + 1}", fontsize=10,
+                page.insert_text((x0, 22), _("{label}  •  sayfa {n}").format(label=label, n=i + 1), fontsize=10,
                                  color=(0.6, 0.1, 0.1) if k == 0 else (0.1, 0.45, 0.2), **kw)
                 if r is None:
-                    page.insert_text((x0 + 10, head + 30), "(bu sayfa yok)", fontsize=12,
+                    page.insert_text((x0 + 10, head + 30), _("(bu sayfa yok)"), fontsize=12,
                                      color=(0.5, 0.5, 0.5), **kw)
                     continue
                 box = pymupdf.Rect(x0, head, x0 + r.width, head + r.height)
                 page.show_pdf_page(box, doc, i)
                 page.draw_rect(box, color=(0.7, 0.7, 0.7), width=0.6)
         out = _atomic_save(lambda tmp: _save(rep, tmp),
-                           os.path.join(out_dir, f"{Path(old).stem}_vs_{Path(new).stem}_karsilastirma.pdf"))
+                           os.path.join(out_dir, _("{old}_vs_{new}_karsilastirma").format(
+                               old=Path(old).stem, new=Path(new).stem) + ".pdf"))
         return CompareResult(out, changes, nd, ni)
     finally:
         rep.close()
@@ -608,9 +612,10 @@ def extract_images(pdf: str, out_dir: str, min_px: int = 48, ranges: str = "",
                     continue
                 seen.add(xref)
                 if target is None:
-                    target = unique_path(os.path.join(out_dir, Path(pdf).stem + "_resimler"))
+                    target = unique_path(os.path.join(out_dir, Path(pdf).stem + _("_resimler")))
                     os.makedirs(target)
-                base = os.path.join(target, f"sayfa{i + 1:03d}_resim{len(outs) + 1:03d}")
+                base = os.path.join(target, _("sayfa{page}_resim{num}").format(
+                    page=f"{i + 1:03d}", num=f"{len(outs) + 1:03d}"))
                 info = doc.extract_image(xref)
                 ext = info.get("ext", "png")
                 if smask or ext not in ("png", "jpeg", "jpg", "jp2", "jpx", "tiff", "bmp"):
@@ -626,9 +631,10 @@ def extract_images(pdf: str, out_dir: str, min_px: int = 48, ranges: str = "",
                     Path(path).write_bytes(info["image"])
                 outs.append(path)
                 if say and len(outs) % 10 == 0:
-                    say(f"{Path(pdf).name}: {len(outs)} resim çıkarıldı")
+                    say(_("{name}: {n} resim çıkarıldı").format(name=Path(pdf).name, n=len(outs)))
         if not outs:
-            raise ConvertError(f"'{Path(pdf).name}' içinde (en az {min_px}px) gömülü resim yok.")
+            raise ConvertError(_("'{name}' içinde (en az {px}px) gömülü resim yok.").format(
+                name=Path(pdf).name, px=min_px))
         return outs
     finally:
         doc.close()
@@ -647,13 +653,13 @@ def extract_tables(pdf: str, out_dir: str, ranges: str = "", password: Optional[
         n = 0
         for i in _pages(doc, ranges):
             if say:
-                say(f"{Path(pdf).name}: tablo aranıyor, sayfa {i + 1}")
+                say(_("{name}: tablo aranıyor, sayfa {n}").format(name=Path(pdf).name, n=i + 1))
             for k, t in enumerate(doc[i].find_tables().tables, 1):
                 rows = t.extract()
                 if not rows or len(rows) < 2 and len(rows[0]) < 2:
                     continue
                 n += 1
-                ws = wb.create_sheet(f"S{i + 1}_T{k}"[:31])
+                ws = wb.create_sheet(_("S{page}_T{n}").format(page=i + 1, n=k)[:31])
                 for row in rows:
                     ws.append([_num(c) for c in row])
                 for c in ws[1]:
@@ -662,13 +668,13 @@ def extract_tables(pdf: str, out_dir: str, ranges: str = "", password: Optional[
                     width = max((len(str(c.value)) for c in col if c.value is not None), default=6)
                     ws.column_dimensions[col[0].column_letter].width = min(max(width + 2, 8), 60)
         if not n:
-            raise ConvertError(f"'{Path(pdf).name}' içinde tablo bulunamadı "
-                               "(taranmış PDF'lerde önce OCR gerekir).")
+            raise ConvertError(_("'{name}' içinde tablo bulunamadı "
+                                 "(taranmış PDF'lerde önce OCR gerekir).").format(name=Path(pdf).name))
 
         def write(tmp: str):
             wb.save(tmp)
 
-        return _atomic_save(write, _out(pdf, out_dir, "_tablolar", ".xlsx")), n
+        return _atomic_save(write, _out(pdf, out_dir, _("_tablolar"), ".xlsx")), n
     finally:
         doc.close()
 
@@ -694,12 +700,12 @@ def extract_attachments(pdf: str, out_dir: str, password: Optional[str] = None) 
     doc = _open_fitz(pdf, password)
     try:
         if not doc.embfile_count():
-            raise ConvertError(f"'{Path(pdf).name}' içinde ekli dosya yok.")
-        target = unique_path(os.path.join(out_dir, Path(pdf).stem + "_ekler"))
+            raise ConvertError(_("'{name}' içinde ekli dosya yok.").format(name=Path(pdf).name))
+        target = unique_path(os.path.join(out_dir, Path(pdf).stem + _("_ekler")))
         os.makedirs(target)
         outs = []
         for name in doc.embfile_names():
-            fn = os.path.basename(doc.embfile_info(name).get("filename") or name) or "ek"
+            fn = os.path.basename(doc.embfile_info(name).get("filename") or name) or _("ek")
             path = unique_path(os.path.join(target, fn))
             Path(path).write_bytes(doc.embfile_get(name))
             outs.append(path)
@@ -769,7 +775,7 @@ def fill_form(pdf: str, out_dir: str, values: dict, flatten: bool = False,
                 w.update()
         if flatten:
             doc.bake(annots=False, widgets=True)
-        return _atomic_save(lambda tmp: _save(doc, tmp), _out(pdf, out_dir, "_doldurulmus"))
+        return _atomic_save(lambda tmp: _save(doc, tmp), _out(pdf, out_dir, _("_doldurulmus")))
     finally:
         doc.close()
 
@@ -800,9 +806,9 @@ def guess_toc(pdf: str, password: Optional[str] = None, levels: int = 3) -> list
                     sizes[size] += len(text)
                     lines.append((page.number + 1, size, bold, text))
         if not sizes:
-            raise ConvertError("Metin yok; başlık bulunamadı (taranmış PDF'te önce OCR).")
+            raise ConvertError(_("Metin yok; başlık bulunamadı (taranmış PDF'te önce OCR)."))
         body = sizes.most_common(1)[0][0]
-        heads = sorted({s for _, s, _, _ in lines if s >= body * 1.15}, reverse=True)[:levels]
+        heads = sorted({s for _a, s, _b, _c in lines if s >= body * 1.15}, reverse=True)[:levels]
         lvl = {s: k + 1 for k, s in enumerate(heads)}
         toc, last = [], None
         for pno, size, bold, text in lines:
@@ -817,7 +823,7 @@ def guess_toc(pdf: str, password: Optional[str] = None, levels: int = 3) -> list
             else:
                 last = None
         if not toc:
-            raise ConvertError("Belirgin başlık bulunamadı (tüm yazılar aynı boyutta).")
+            raise ConvertError(_("Belirgin başlık bulunamadı (tüm yazılar aynı boyutta)."))
         return toc[:500]
     finally:
         doc.close()
@@ -829,8 +835,8 @@ def write_toc(pdf: str, out_dir: str, toc: list, password: Optional[str] = None)
         clean = []
         for lvl, title, page in toc:
             lvl = max(1, min(int(lvl), (clean[-1][0] + 1) if clean else 1))
-            clean.append([lvl, str(title).strip() or "(başlıksız)", max(1, min(int(page), len(doc)))])
+            clean.append([lvl, str(title).strip() or _("(başlıksız)"), max(1, min(int(page), len(doc)))])
         doc.set_toc(clean)
-        return _atomic_save(lambda tmp: _save(doc, tmp), _out(pdf, out_dir, "_yerimli"))
+        return _atomic_save(lambda tmp: _save(doc, tmp), _out(pdf, out_dir, _("_yerimli")))
     finally:
         doc.close()

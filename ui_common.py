@@ -9,6 +9,8 @@ from tkinter import ttk
 
 import sv_ttk
 
+from i18n import _
+
 PALETTES = {
     "light": dict(bg="#fafafa", card="#ffffff", text="#1b1b1b", muted="#6b7280",
                   accent="#2563eb", drop="#f0f5ff", drop_hover="#dbe8ff",
@@ -39,7 +41,7 @@ def system_theme() -> str:
             winreg.HKEY_CURRENT_USER,
             r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize",
         )
-        light, _ = winreg.QueryValueEx(k, "AppsUseLightTheme")
+        light, _typ = winreg.QueryValueEx(k, "AppsUseLightTheme")
         return "light" if light else "dark"
     except Exception:
         return "light"
@@ -222,7 +224,7 @@ class DragReorderMixin:
         name = Path(self.items[sel[0]]["path"]).name
         if len(name) > 40:
             name = name[:37] + "…"
-        text = f"📄 {name}" + (f"   (+{len(sel) - 1} dosya)" if len(sel) > 1 else "")
+        text = f"📄 {name}" + (_("   (+{n} dosya)").format(n=len(sel) - 1) if len(sel) > 1 else "")
         g = tk.Toplevel(self)
         g.overrideredirect(True)
         g.attributes("-topmost", True)

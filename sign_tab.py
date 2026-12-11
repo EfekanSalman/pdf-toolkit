@@ -19,6 +19,7 @@ from tkinterdnd2 import DND_FILES
 import converter
 import merger
 import pdftools
+from i18n import _
 from ui_common import DropZone, on_theme, pal
 
 PREVIEW_W = 440
@@ -52,31 +53,31 @@ class DrawDialog(tk.Toplevel):
 
     def __init__(self, parent):
         super().__init__(parent)
-        self.title("İmzanızı çizin")
+        self.title(_("İmzanızı çizin"))
         self.transient(parent.winfo_toplevel())
         self.resizable(False, False)
         self.result = None
         self.strokes: list[list[tuple[int, int]]] = []
-        self.color = tk.StringVar(value="Lacivert")
+        self.color = tk.StringVar(value=_("Lacivert"))
         self.width = tk.IntVar(value=3)
         self.canvas = tk.Canvas(self, width=560, height=220, bg="white", highlightthickness=1,
                                 highlightbackground="#999", cursor="pencil")
         self.canvas.pack(padx=14, pady=(14, 8))
         bar = ttk.Frame(self, padding=(14, 0, 14, 12))
         bar.pack(fill="x")
-        ttk.Label(bar, text="Renk").pack(side="left")
+        ttk.Label(bar, text=_("Renk")).pack(side="left")
         ttk.Combobox(bar, textvariable=self.color, values=list(self.COLORS), state="readonly",
                      width=9).pack(side="left", padx=(6, 14))
-        ttk.Label(bar, text="Kalınlık").pack(side="left")
+        ttk.Label(bar, text=_("Kalınlık")).pack(side="left")
         ttk.Spinbox(bar, textvariable=self.width, from_=1, to=12, width=4).pack(side="left", padx=6)
-        ttk.Button(bar, text="Temizle", command=self.clear).pack(side="left", padx=14)
-        ttk.Button(bar, text="Tamam", style="Accent.TButton", command=self.ok).pack(side="right")
-        ttk.Button(bar, text="Vazgeç", command=self.destroy).pack(side="right", padx=8)
+        ttk.Button(bar, text=_("Temizle"), command=self.clear).pack(side="left", padx=14)
+        ttk.Button(bar, text=_("Tamam"), style="Accent.TButton", command=self.ok).pack(side="right")
+        ttk.Button(bar, text=_("Vazgeç"), command=self.destroy).pack(side="right", padx=8)
         self.canvas.bind("<ButtonPress-1>", self._down)
         self.canvas.bind("<B1-Motion>", self._move)
         self.grab_set()
 
-    COLORS = {"Lacivert": (15, 35, 130), "Siyah": (0, 0, 0), "Mavi": (20, 80, 220), "Kırmızı": (190, 20, 20)}
+    COLORS = {_("Lacivert"): (15, 35, 130), _("Siyah"): (0, 0, 0), _("Mavi"): (20, 80, 220), _("Kırmızı"): (190, 20, 20)}
 
     def _down(self, e):
         self.strokes.append([(e.x, e.y)])
@@ -94,7 +95,7 @@ class DrawDialog(tk.Toplevel):
 
     def ok(self):
         if not any(len(s) > 1 for s in self.strokes):
-            messagebox.showwarning("Boş", "Önce bir şeyler çizin.", parent=self)
+            messagebox.showwarning(_("Boş"), _("Önce bir şeyler çizin."), parent=self)
             return
         k = 3  # yüksek çözünürlükte yeniden çiz
         img = Image.new("RGBA", (560 * k, 220 * k), (0, 0, 0, 0))
@@ -138,7 +139,7 @@ class SignTab(ttk.Frame):
     def _build(self):
         left = ttk.Frame(self)
         left.pack(side="left", fill="y", padx=(0, 16))
-        self.drop = DropZone(left, "PDF'i buraya sürükleyin\n(veya tıklayıp seçin)", self.open_dialog, height=84)
+        self.drop = DropZone(left, _("PDF'i buraya sürükleyin\n(veya tıklayıp seçin)"), self.open_dialog, height=84)
         self.drop.pack(fill="x")
         self.drop.configure(width=300)
         self.drop.drop_target_register(DND_FILES)
@@ -146,38 +147,38 @@ class SignTab(ttk.Frame):
                                                   self.add_paths(self.tk.splitlist(e.data))))
         self.drop.dnd_bind("<<DragEnter>>", lambda e: self.drop.set_drag(True))
         self.drop.dnd_bind("<<DragLeave>>", lambda e: self.drop.set_drag(False))
-        self.file_lbl = ttk.Label(left, text="PDF seçilmedi", style="Muted.TLabel", wraplength=300)
+        self.file_lbl = ttk.Label(left, text=_("PDF seçilmedi"), style="Muted.TLabel", wraplength=300)
         self.file_lbl.pack(anchor="w", pady=(6, 10))
 
-        ttk.Label(left, text="İmza", style="Section.TLabel").pack(anchor="w")
+        ttk.Label(left, text=_("İmza"), style="Section.TLabel").pack(anchor="w")
         r = ttk.Frame(left)
         r.pack(fill="x", pady=(4, 0))
-        ttk.Button(r, text="Resim seç…", command=self.pick_image).pack(side="left")
-        ttk.Button(r, text="✎ Çiz…", command=self.draw).pack(side="left", padx=8)
-        ttk.Checkbutton(left, text="Resimdeki beyaz arka planı şeffaf yap", variable=self.whiten,
+        ttk.Button(r, text=_("Resim seç…"), command=self.pick_image).pack(side="left")
+        ttk.Button(r, text=_("✎ Çiz…"), command=self.draw).pack(side="left", padx=8)
+        ttk.Checkbutton(left, text=_("Resimdeki beyaz arka planı şeffaf yap"), variable=self.whiten,
                         command=self._reload_image).pack(anchor="w", pady=(8, 0))
-        self.sig_lbl = ttk.Label(left, text="Henüz imza yok", style="Muted.TLabel")
+        self.sig_lbl = ttk.Label(left, text=_("Henüz imza yok"), style="Muted.TLabel")
         self.sig_lbl.pack(anchor="w", pady=(4, 0))
 
-        ttk.Label(left, text="Boyut (sayfa genişliğinin %'si)", style="Section.TLabel").pack(anchor="w", pady=(14, 0))
+        ttk.Label(left, text=_("Boyut (sayfa genişliğinin %'si)"), style="Section.TLabel").pack(anchor="w", pady=(14, 0))
         r = ttk.Frame(left)
         r.pack(fill="x")
         ttk.Scale(r, from_=5, to=70, variable=self.width_pct, command=lambda v: self._on_size()).pack(
             side="left", fill="x", expand=True)
-        self.size_lbl = ttk.Label(r, text="%24", width=5)
+        self.size_lbl = ttk.Label(r, text=_("%{n}").format(n=24), width=5)
         self.size_lbl.pack(side="left", padx=6)
 
-        ttk.Label(left, text="Uygulanacak sayfalar", style="Section.TLabel").pack(anchor="w", pady=(14, 2))
-        for text, v in [("Sadece şu an gösterilen sayfa", "this"), ("Tüm sayfalar", "all"),
-                        ("Son sayfa", "last"), ("Belirli sayfalar:", "custom")]:
+        ttk.Label(left, text=_("Uygulanacak sayfalar"), style="Section.TLabel").pack(anchor="w", pady=(14, 2))
+        for text, v in [(_("Sadece şu an gösterilen sayfa"), "this"), (_("Tüm sayfalar"), "all"),
+                        (_("Son sayfa"), "last"), (_("Belirli sayfalar:"), "custom")]:
             ttk.Radiobutton(left, text=text, value=v, variable=self.target).pack(anchor="w")
         ttk.Entry(left, textvariable=self.pages_text, width=22).pack(anchor="w", padx=(22, 0), pady=(2, 0))
 
-        ttk.Label(left, text="Bu görsel bir imzadır; sertifikalı\ne-imza (dijital imza) değildir.",
+        ttk.Label(left, text=_("Bu görsel bir imzadır; sertifikalı\ne-imza (dijital imza) değildir."),
                   style="Muted.TLabel").pack(anchor="w", pady=(14, 0))
         self.status = tk.StringVar(value="")
         ttk.Label(left, textvariable=self.status, style="Muted.TLabel", wraplength=300).pack(anchor="w", pady=(6, 0))
-        ttk.Button(left, text="İmzala ve kaydet", style="Big.Accent.TButton", command=self.save).pack(
+        ttk.Button(left, text=_("İmzala ve kaydet"), style="Big.Accent.TButton", command=self.save).pack(
             fill="x", pady=(8, 0))
 
         right = ttk.Frame(self)
@@ -185,10 +186,10 @@ class SignTab(ttk.Frame):
         nav = ttk.Frame(right)
         nav.pack(fill="x", pady=(0, 6))
         ttk.Button(nav, text="◀", width=3, command=lambda: self.goto(self.page_no.get() - 1)).pack(side="left")
-        self.page_lbl = ttk.Label(nav, text="Sayfa – / –", width=14, anchor="center")
+        self.page_lbl = ttk.Label(nav, text=_("Sayfa – / –"), width=14, anchor="center")
         self.page_lbl.pack(side="left", padx=6)
         ttk.Button(nav, text="▶", width=3, command=lambda: self.goto(self.page_no.get() + 1)).pack(side="left")
-        ttk.Label(nav, text="İmzayı yerleştirmek için sayfaya tıklayın ya da sürükleyin", style="Muted.TLabel").pack(
+        ttk.Label(nav, text=_("İmzayı yerleştirmek için sayfaya tıklayın ya da sürükleyin"), style="Muted.TLabel").pack(
             side="left", padx=14)
         self.canvas = tk.Canvas(right, width=PREVIEW_W, height=620, highlightthickness=0, bd=0)
         self.canvas.pack(fill="both", expand=True)
@@ -198,7 +199,7 @@ class SignTab(ttk.Frame):
 
     # ---------- PDF ----------
     def open_dialog(self):
-        p = filedialog.askopenfilename(title="PDF seç", filetypes=[("PDF", "*.pdf")])
+        p = filedialog.askopenfilename(title=_("PDF seç"), filetypes=[("PDF", "*.pdf")])
         if p:
             self.add_paths([p])
 
@@ -213,14 +214,14 @@ class SignTab(ttk.Frame):
                 n = merger.page_count(path, pw)
                 break
             except merger.PasswordRequired:
-                pw = simpledialog.askstring("Şifreli PDF", f"'{Path(path).name}' için şifre:", show="*", parent=self)
+                pw = simpledialog.askstring(_("Şifreli PDF"), _("'{name}' için şifre:").format(name=Path(path).name), show="*", parent=self)
                 if pw is None:
                     return
             except merger.MergeError as e:
-                messagebox.showerror("Hata", str(e))
+                messagebox.showerror(_("Hata"), str(e))
                 return
         self.pdf, self.pw, self.npages = path, pw, n
-        self.file_lbl.configure(text=f"{Path(path).name}  •  {n} sayfa")
+        self.file_lbl.configure(text=_("{name}  •  {n} sayfa").format(name=Path(path).name, n=n))
         self.page_no.set(1)
         self._render_page()
 
@@ -239,19 +240,19 @@ class SignTab(ttk.Frame):
             img = img.resize((int(img.width * (h - 4) / img.height), h - 4))
         self.page_img = ImageTk.PhotoImage(img)
         self.prev_size = (img.width, img.height)
-        self.page_lbl.configure(text=f"Sayfa {self.page_no.get()} / {self.npages}")
+        self.page_lbl.configure(text=_("Sayfa {p} / {n}").format(p=self.page_no.get(), n=self.npages))
         self._redraw()
 
     # ---------- imza ----------
     def pick_image(self):
-        p = filedialog.askopenfilename(title="İmza resmi", filetypes=[("Resim", "*.png *.jpg *.jpeg *.bmp *.webp")])
+        p = filedialog.askopenfilename(title=_("İmza resmi"), filetypes=[(_("Resim"), "*.png *.jpg *.jpeg *.bmp *.webp")])
         if not p:
             return
         try:
             self._raw = Image.open(p)
             self._raw.load()
         except Exception as e:
-            messagebox.showerror("Hata", f"Resim açılamadı: {e}")
+            messagebox.showerror(_("Hata"), _("Resim açılamadı: {e}").format(e=e))
             return
         self._reload_image()
 
@@ -272,11 +273,11 @@ class SignTab(ttk.Frame):
     def _set_sig(self, png: bytes):
         self.sig_png = png
         self.sig = Image.open(io.BytesIO(png)).convert("RGBA")
-        self.sig_lbl.configure(text=f"İmza hazır ({self.sig.width}×{self.sig.height})")
+        self.sig_lbl.configure(text=_("İmza hazır ({w}×{h})").format(w=self.sig.width, h=self.sig.height))
         self._redraw()
 
     def _on_size(self):
-        self.size_lbl.configure(text=f"%{int(self.width_pct.get())}")
+        self.size_lbl.configure(text=_("%{n}").format(n=int(self.width_pct.get())))
         self._redraw()
 
     # ---------- önizleme ----------
@@ -286,7 +287,7 @@ class SignTab(ttk.Frame):
             c.delete("all")
             c.configure(bg=pal()["bg"])
             if not self.page_img:
-                c.create_text(c.winfo_width() / 2, 120, text="Önizleme için PDF seçin",
+                c.create_text(c.winfo_width() / 2, 120, text=_("Önizleme için PDF seçin"),
                               fill=pal()["muted"], font=("Segoe UI", 11))
                 return
             c.create_image(2, 2, image=self.page_img, anchor="nw")
@@ -313,16 +314,16 @@ class SignTab(ttk.Frame):
     # ---------- kaydet ----------
     def save(self):
         if not self.pdf:
-            messagebox.showwarning("Eksik", "Önce bir PDF seçin.")
+            messagebox.showwarning(_("Eksik"), _("Önce bir PDF seçin."))
             return
         if not self.sig_png:
-            messagebox.showwarning("Eksik", "Önce bir imza resmi seçin ya da çizin.")
+            messagebox.showwarning(_("Eksik"), _("Önce bir imza resmi seçin ya da çizin."))
             return
         t = self.target.get()
         pages = {"this": str(self.page_no.get()), "all": "", "last": str(self.npages),
                  "custom": self.pages_text.get().strip()}[t]
         if t == "custom" and not pages:
-            messagebox.showwarning("Eksik", "Sayfa numaralarını yazın (örn: 1, 3-4).")
+            messagebox.showwarning(_("Eksik"), _("Sayfa numaralarını yazın (örn: 1, 3-4)."))
             return
         out_dir = str(Path(self.pdf).parent)
         try:
@@ -331,10 +332,10 @@ class SignTab(ttk.Frame):
             out = pdftools.add_image(self.pdf, out_dir, self.sig_png, self.center,
                                      self.width_pct.get() / 100, pages, self.pw)
         except Exception as e:
-            messagebox.showerror("Hata", str(e))
+            messagebox.showerror(_("Hata"), str(e))
             return
         finally:
             self.configure(cursor="")
-        self.status.set(f"Kaydedildi: {Path(out).name}")
-        if messagebox.askyesno("Bitti", f"İmzalı PDF kaydedildi.\n\n{out}\n\nKlasörde göstereyim mi?"):
+        self.status.set(_("Kaydedildi: {name}").format(name=Path(out).name))
+        if messagebox.askyesno(_("Bitti"), _("İmzalı PDF kaydedildi.\n\n{out}\n\nKlasörde göstereyim mi?").format(out=out)):
             subprocess.Popen(["explorer", "/select,", os.path.normpath(out)])

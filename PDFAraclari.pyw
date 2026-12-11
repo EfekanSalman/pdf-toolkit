@@ -24,6 +24,6 @@ except Exception:
 
         root = tk.Tk()
         root.withdraw()
-        messagebox.showerror("PDF Araçları açılamadı", traceback.format_exc()[-1800:])
+        messagebox.showerror("PDF Araçları açılamadı / PDF Toolkit could not start", traceback.format_exc()[-1800:])
     except Exception:
         pass

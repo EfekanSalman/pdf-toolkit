@@ -9,7 +9,7 @@ Windows için masaüstü PDF uygulaması. Çevrimdışı çalışır, dosyaları
 **Başlatma:** `PDFAraclari.pyw`'ye çift tıklayın (konsol penceresi açmaz) veya `python app.py`.
 **Kurulum:** `python -m pip install -r requirements.txt`
 
-Araçlar soldaki kenar çubuğunda gruplanır. **⚙ Ayarlar**'dan hangi araçların görüneceğini seçebilir,
+Araçlar soldaki kenar çubuğunda gruplanır. **⚙ Ayarlar**'dan arayüz dilini (Türkçe / English), hangi araçların görüneceğini seçebilir,
 seçimlerin (kalite, klasör, dil…) hatırlanmasını açıp kapatabilir, masaüstü / Başlat menüsü kısayolu ve
 sağ tık menüsü ekleyip kaldırabilirsiniz.
 

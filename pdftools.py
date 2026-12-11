@@ -18,6 +18,7 @@ from pypdf import PdfWriter
 
 import merger
 from converter import ConvertError, _atomic_save, _open_fitz, _pages, unique_path
+from i18n import _
 
 Say = Optional[Callable[[str], None]]
 
@@ -32,10 +33,11 @@ def _parse(text: str, total: int) -> list[int]:
 # =============================================================== BÖL
 def _suffix(idx: list[int]) -> str:
     if len(idx) == 1:
-        return f"sayfa{idx[0] + 1}"
+        return _("sayfa{n}").format(n=idx[0] + 1)
     if idx == list(range(idx[0], idx[0] + len(idx))):
-        return f"sayfa{idx[0] + 1}-{idx[-1] + 1}"
-    return "sayfalar_" + "_".join(str(i + 1) for i in idx[:6]) + ("_.." if len(idx) > 6 else "")
+        return _("sayfa{n}").format(n=f"{idx[0] + 1}-{idx[-1] + 1}")
+    return _("sayfalar_{list}").format(
+        list="_".join(str(i + 1) for i in idx[:6]) + ("_.." if len(idx) > 6 else ""))
 
 
 def _write_pages(reader, idx: list[int], out: str) -> str:
@@ -62,40 +64,40 @@ def split_pdf(pdf: str, out_root: str, mode: str, value: str = "",
 
     if mode == "each":
         w = max(3, len(str(n)))
-        jobs = [(f"sayfa{i + 1:0{w}d}", [i]) for i in range(n)]
+        jobs = [(_("sayfa{n}").format(n=f"{i + 1:0{w}d}"), [i]) for i in range(n)]
     elif mode == "every":
         try:
             k = int(value)
         except ValueError:
-            raise ConvertError("'Her N sayfada bir' için N bir sayı olmalı.") from None
+            raise ConvertError(_("'Her N sayfada bir' için N bir sayı olmalı.")) from None
         if k < 1:
-            raise ConvertError("N en az 1 olmalı.")
+            raise ConvertError(_("N en az 1 olmalı."))
         jobs = [(_suffix(list(range(a, min(a + k, n)))), list(range(a, min(a + k, n))))
                 for a in range(0, n, k)]
     elif mode == "ranges":
         tokens = [t.replace(" ", "") for t in value.replace(";", ",").split(",") if t.strip()]
         if not tokens:
-            raise ConvertError("Aralıkları yazın (örn: 1-3, 4-6, 9).")
+            raise ConvertError(_("Aralıkları yazın (örn: 1-3, 4-6, 9)."))
         jobs = []
         for t in tokens:
             idx = _parse(t, n)
             jobs.append((_suffix(idx), idx))
     elif mode == "extract":
         if not value:
-            raise ConvertError("Çıkarılacak sayfaları yazın (örn: 2, 5-7).")
-        jobs = [("secilen", _parse(value, n))]
+            raise ConvertError(_("Çıkarılacak sayfaları yazın (örn: 2, 5-7)."))
+        jobs = [(_("secilen"), _parse(value, n))]
     else:
-        raise ConvertError(f"Bilinmeyen bölme türü: {mode}")
+        raise ConvertError(_("Bilinmeyen bölme türü: {mode}").format(mode=mode))
 
     if len(jobs) == 1:
         target = out_root
     else:
-        target = unique_path(os.path.join(out_root, stem + "_bolunmus"))
+        target = unique_path(os.path.join(out_root, stem + _("_bolunmus")))
         os.makedirs(target)
     outs = []
     for i, (suffix, idx) in enumerate(jobs):
         if say:
-            say(f"{Path(pdf).name}: parça {i + 1}/{len(jobs)}")
+            say(_("{name}: parça {i}/{n}").format(name=Path(pdf).name, i=i + 1, n=len(jobs)))
         outs.append(_write_pages(reader, idx, os.path.join(target, f"{stem}_{suffix}.pdf")))
     return outs
 
@@ -104,7 +106,7 @@ def split_pdf(pdf: str, out_root: str, mode: str, value: str = "",
 def protect_pdf(pdf: str, out_dir: str, new_password: str,
                 password: Optional[str] = None) -> str:
     if not new_password:
-        raise ConvertError("Şifre boş olamaz.")
+        raise ConvertError(_("Şifre boş olamaz."))
     reader = merger.open_pdf(pdf, password)
 
     def write(tmp: str):
@@ -116,13 +118,13 @@ def protect_pdf(pdf: str, out_dir: str, new_password: str,
         finally:
             w.close()
 
-    return _atomic_save(write, os.path.join(out_dir, Path(pdf).stem + "_sifreli.pdf"))
+    return _atomic_save(write, os.path.join(out_dir, Path(pdf).stem + _("_sifreli") + ".pdf"))
 
 
 def unlock_pdf(pdf: str, out_dir: str, password: Optional[str] = None) -> str:
     reader = merger.open_pdf(pdf, password)  # yanlış şifrede PasswordRequired
     if not reader.is_encrypted:
-        raise ConvertError(f"'{Path(pdf).name}' zaten şifresiz.")
+        raise ConvertError(_("'{name}' zaten şifresiz.").format(name=Path(pdf).name))
 
     def write(tmp: str):
         w = PdfWriter(clone_from=reader)
@@ -132,7 +134,7 @@ def unlock_pdf(pdf: str, out_dir: str, password: Optional[str] = None) -> str:
         finally:
             w.close()
 
-    return _atomic_save(write, os.path.join(out_dir, Path(pdf).stem + "_sifresiz.pdf"))
+    return _atomic_save(write, os.path.join(out_dir, Path(pdf).stem + _("_sifresiz") + ".pdf"))
 
 
 # =============================================================== SIKIŞTIR
@@ -162,7 +164,7 @@ def compress_pdf(pdf: str, out_dir: str, level: str = "medium",
         def write(tmp: str):
             doc.save(tmp, garbage=4, deflate=True, clean=True)
 
-        out = _atomic_save(write, os.path.join(out_dir, Path(pdf).stem + "_kucuk.pdf"))
+        out = _atomic_save(write, os.path.join(out_dir, Path(pdf).stem + _("_kucuk") + ".pdf"))
     finally:
         doc.close()
     after = os.path.getsize(out)
@@ -174,10 +176,13 @@ def compress_pdf(pdf: str, out_dir: str, level: str = "medium",
 
 # =============================================================== DAMGA
 COLORS = {
-    "Gri": (0.5, 0.5, 0.5), "Siyah": (0, 0, 0), "Kırmızı": (0.85, 0.1, 0.1),
-    "Mavi": (0.1, 0.3, 0.85), "Yeşil": (0.1, 0.6, 0.2),
+    _("Gri"): (0.5, 0.5, 0.5), _("Siyah"): (0, 0, 0), _("Kırmızı"): (0.85, 0.1, 0.1),
+    _("Mavi"): (0.1, 0.3, 0.85), _("Yeşil"): (0.1, 0.6, 0.2),
 }
-POSITIONS = ["Alt orta", "Alt sağ", "Alt sol", "Üst orta", "Üst sağ", "Üst sol"]
+# Görünen adlar (dile göre); konum mantığı _POS_CODES'tan (aynı sıra) gelir.
+POSITIONS = [_("Alt orta"), _("Alt sağ"), _("Alt sol"), _("Üst orta"), _("Üst sağ"), _("Üst sol")]
+_POS_CODES = [("bottom", "center"), ("bottom", "right"), ("bottom", "left"),
+              ("top", "center"), ("top", "right"), ("top", "left")]
 
 
 def font_path() -> Optional[str]:
@@ -223,10 +228,10 @@ def stamp_pdf(pdf: str, out_dir: str, *, watermark: Optional[dict] = None,
               password: Optional[str] = None) -> str:
     """watermark: {text,size,opacity,angle,color}; numbers: {fmt,pos,start,size,color,margin}."""
     if not watermark and not numbers:
-        raise ConvertError("Filigran ya da sayfa numarasından en az birini seçin.")
+        raise ConvertError(_("Filigran ya da sayfa numarasından en az birini seçin."))
     fp = font_path()
     if not fp:
-        raise ConvertError("Türkçe karakter destekli bir yazı tipi bulunamadı (arial.ttf).")
+        raise ConvertError(_("Türkçe karakter destekli bir yazı tipi bulunamadı (arial.ttf)."))
     font = pymupdf.Font(fontfile=fp)
     doc = _open_fitz(pdf, password)
     try:
@@ -243,14 +248,14 @@ def stamp_pdf(pdf: str, out_dir: str, *, watermark: Optional[dict] = None,
                 label = numbers["fmt"].replace("{n}", str(i + numbers["start"])).replace("{N}", str(total))
                 size, mg = numbers["size"], numbers["margin"]
                 tl = font.text_length(label, size)
-                pos = numbers["pos"]
-                x = {"orta": r.width / 2, "sağ": r.width - mg - tl / 2, "sol": mg + tl / 2}[pos.split()[1]]
-                y = r.height - mg if pos.startswith("Alt") else mg + size
+                vert, horiz = _POS_CODES[POSITIONS.index(numbers["pos"])]
+                x = {"center": r.width / 2, "right": r.width - mg - tl / 2, "left": mg + tl / 2}[horiz]
+                y = r.height - mg if vert == "bottom" else mg + size
                 _put_text(page, (x, y - size * 0.3), label, font, size,
                           COLORS[numbers["color"]], 1.0)
 
         return _atomic_save(lambda tmp: _save_compact(doc, tmp),
-                            os.path.join(out_dir, Path(pdf).stem + "_damgali.pdf"))
+                            os.path.join(out_dir, Path(pdf).stem + _("_damgali") + ".pdf"))
     finally:
         doc.close()
 
@@ -282,11 +287,11 @@ def ocr_pdf(pdf: str, out_dir: str, lang: str = "eng", dpi: int = 300, output: s
     td = tessdata_dir()
     if not td:
         raise ConvertError(
-            "Tesseract dil verisi bulunamadı. Kurulum: winget install UB-Mannheim.TesseractOCR")
+            _("Tesseract dil verisi bulunamadı. Kurulum: winget install UB-Mannheim.TesseractOCR"))
     langs = lang.split("+")
     missing = [l for l in langs if not os.path.exists(os.path.join(td, l + ".traineddata"))]
     if missing:
-        raise ConvertError(f"Dil verisi yok: {', '.join(missing)}")
+        raise ConvertError(_("Dil verisi yok: {langs}").format(langs=", ".join(missing)))
 
     src = _open_fitz(pdf, password)
     result = pymupdf.open()
@@ -294,7 +299,7 @@ def ocr_pdf(pdf: str, out_dir: str, lang: str = "eng", dpi: int = 300, output: s
         pages = _pages(src, ranges)
         for k, i in enumerate(pages):
             if say:
-                say(f"{Path(pdf).name}: OCR sayfa {k + 1}/{len(pages)}")
+                say(_("{name}: OCR sayfa {i}/{n}").format(name=Path(pdf).name, i=k + 1, n=len(pages)))
             pix = src[i].get_pixmap(dpi=dpi)
             data = pix.pdfocr_tobytes(language=lang, tessdata=td)
             with pymupdf.open("pdf", data) as one:
@@ -307,11 +312,12 @@ def ocr_pdf(pdf: str, out_dir: str, lang: str = "eng", dpi: int = 300, output: s
 
         texts = [p.get_text("text").strip() for p in result]
         if not "".join(texts).strip():
-            raise ConvertError("Sayfalarda okunabilir metin bulunamadı.")
+            raise ConvertError(_("Sayfalarda okunabilir metin bulunamadı."))
         if output == "txt":
             def write(tmp: str):
                 with open(tmp, "w", encoding="utf-8") as f:
-                    f.write("\n\n".join(f"--- Sayfa {p + 1} ---\n{t}" for p, t in zip(pages, texts)))
+                    f.write("\n\n".join(_("--- Sayfa {n} ---").format(n=p + 1) + "\n" + t
+                                        for p, t in zip(pages, texts)))
             return _atomic_save(write, os.path.join(out_dir, stem + "_ocr.txt"))
 
         import docx  # python-docx (pdf2docx ile gelir)
@@ -352,7 +358,7 @@ def add_image(pdf: str, out_dir: str, image_png: bytes, center: tuple[float, flo
     genişliğinin sayfa genişliğine oranı.
     """
     if not image_png:
-        raise ConvertError("İmza görseli yok.")
+        raise ConvertError(_("İmza görseli yok."))
     probe = pymupdf.Pixmap(image_png)
     ratio = probe.height / probe.width
     doc = _open_fitz(pdf, password)
@@ -373,6 +379,6 @@ def add_image(pdf: str, out_dir: str, image_png: bytes, center: tuple[float, flo
             page.insert_image(rect, stream=image_png, rotate=page.rotation, overlay=True)
 
         return _atomic_save(lambda tmp: doc.save(tmp, garbage=4, deflate=True),
-                            os.path.join(out_dir, Path(pdf).stem + "_imzali.pdf"))
+                            os.path.join(out_dir, Path(pdf).stem + _("_imzali") + ".pdf"))
     finally:
         doc.close()

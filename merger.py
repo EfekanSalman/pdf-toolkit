@@ -16,12 +16,14 @@ from typing import Callable, Optional, Sequence
 from pypdf import PdfReader, PdfWriter
 from pypdf.errors import PdfReadError
 
+from i18n import _
+
 
 class PasswordRequired(Exception):
     """Şifreli PDF için şifre gerekli ya da yanlış."""
 
     def __init__(self, path: str):
-        super().__init__(f"Şifre gerekli: {path}")
+        super().__init__(_("Şifre gerekli: {path}").format(path=path))
         self.path = path
 
 
@@ -34,7 +36,7 @@ def open_pdf(path: str, password: Optional[str] = None) -> PdfReader:
     try:
         reader = PdfReader(path)
     except (PdfReadError, OSError, ValueError) as e:
-        raise MergeError(f"'{Path(path).name}' açılamadı: {e}") from e
+        raise MergeError(_("'{name}' açılamadı: {e}").format(name=Path(path).name, e=e)) from e
     if reader.is_encrypted:
         # Boş kullanıcı şifresiyle açılanlar da olur.
         if not reader.decrypt(password or ""):
@@ -68,13 +70,13 @@ def parse_ranges(text: Optional[str], total: int) -> list[int]:
             else:
                 start = end = int(tok)
         except ValueError:
-            raise MergeError(f"Geçersiz sayfa ifadesi: '{tok}'")
+            raise MergeError(_("Geçersiz sayfa ifadesi: '{tok}'").format(tok=tok))
         if not (1 <= start <= total and 1 <= end <= total):
-            raise MergeError(f"'{tok}' geçersiz: bu dosyada 1-{total} arası sayfa var.")
+            raise MergeError(_("'{tok}' geçersiz: bu dosyada 1-{total} arası sayfa var.").format(tok=tok, total=total))
         step = 1 if start <= end else -1
         out.extend(range(start - 1, end - 1 + step, step))
     if not out:
-        raise MergeError("Sayfa seçimi boş.")
+        raise MergeError(_("Sayfa seçimi boş."))
     return out
 
 
@@ -95,13 +97,13 @@ def merge_pdfs(
     passwords = passwords or {}
     norm = [(it, None) if isinstance(it, str) else (it[0], it[1]) for it in items]
     if not norm:
-        raise MergeError("Önce PDF ekleyin.")
+        raise MergeError(_("Önce PDF ekleyin."))
 
     out_abs = os.path.normcase(os.path.abspath(output))
-    for p, _ in norm:
+    for p, _rng in norm:
         if os.path.normcase(os.path.abspath(p)) == out_abs:
             raise MergeError(
-                "Çıktı dosyası, birleştirilen dosyalardan biriyle aynı olamaz."
+                _("Çıktı dosyası, birleştirilen dosyalardan biriyle aynı olamaz.")
             )
 
     writer = PdfWriter()
@@ -120,7 +122,7 @@ def merge_pdfs(
                 import_outline=True,
             )
         except Exception as e:  # pypdf çeşitli iç hatalar atabilir
-            raise MergeError(f"'{Path(p).name}' eklenemedi: {e}") from e
+            raise MergeError(_("'{name}' eklenemedi: {e}").format(name=Path(p).name, e=e)) from e
         if progress:
             progress(i + 1, total)
 
@@ -133,8 +135,8 @@ def merge_pdfs(
         check = PdfReader(tmp)
         if len(check.pages) != expected_pages:
             raise MergeError(
-                f"Doğrulama başarısız: beklenen {expected_pages} sayfa, "
-                f"yazılan {len(check.pages)}."
+                _("Doğrulama başarısız: beklenen {expected} sayfa, yazılan {written}.").format(
+                    expected=expected_pages, written=len(check.pages))
             )
         os.replace(tmp, output)
     except BaseException:

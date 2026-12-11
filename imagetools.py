@@ -19,6 +19,7 @@ from typing import Optional
 from PIL import Image, ImageFilter, ImageOps
 
 from converter import ConvertError, _atomic_save, register_heif
+from i18n import _
 
 register_heif()  # iPhone HEIC fotoğrafları
 IMAGE_EXTS = (".png", ".jpg", ".jpeg", ".webp", ".bmp", ".gif", ".tif", ".tiff", ".avif", ".heic", ".heif")
@@ -118,7 +119,7 @@ def _fit_lossy(im, fmt, q_floor, target, keep_resolution=False):
     if hit:
         return hit[0], im, hit[1], True
     lo, hi, best = 0.05, 1.0, None
-    for _ in range(9):
+    for _step in range(9):
         mid = (lo + hi) / 2
         img = _resized(im, mid)
         d = _encode(img, fmt, q_floor)
@@ -146,7 +147,7 @@ def _fit_png(im, target, reduce_colors, allow_scale=True):
     if not allow_scale:
         return d, im, False
     lo, hi, best = 0.05, 1.0, None
-    for _ in range(9):
+    for _step in range(9):
         mid = (lo + hi) / 2
         img = _resized(im, mid)
         dd = _encode(img, "png", 0, True)
@@ -176,17 +177,17 @@ def compress_image(path: str, out_dir: str, fmt: str = "auto", quality: int = 82
     keep_resolution: hedefte çözünürlüğü koru, bunun yerine kaliteyi (30'a kadar) düşür.
     """
     if fmt not in FORMATS:
-        raise ConvertError(f"Bilinmeyen biçim: {fmt}")
+        raise ConvertError(_("Bilinmeyen biçim: {fmt}").format(fmt=fmt))
     before = os.path.getsize(path)
     try:
         im = Image.open(path)
         if getattr(im, "n_frames", 1) > 1 and Path(path).suffix.lower() == ".gif":
-            raise ConvertError(f"'{Path(path).name}' animasyonlu GIF; desteklenmiyor.")
+            raise ConvertError(_("'{name}' animasyonlu GIF; desteklenmiyor.").format(name=Path(path).name))
         im.load()
     except ConvertError:
         raise
     except Exception as e:
-        raise ConvertError(f"'{Path(path).name}' açılamadı: {e}") from e
+        raise ConvertError(_("'{name}' açılamadı: {e}").format(name=Path(path).name, e=e)) from e
     icc = im.info.get("icc_profile")
     im = _normalize(ImageOps.exif_transpose(im))  # telefon fotoğraflarının yönü korunur
     if icc:
@@ -208,20 +209,20 @@ def compress_image(path: str, out_dir: str, fmt: str = "auto", quality: int = 82
                 # düşürmek yerine WebP'ye geç; tam çözünürlükte çok daha iyi görünür.
                 f = "webp"
             elif not ok:
-                note = "hedef boyuta ulaşılamadı"
+                note = _("hedef boyuta ulaşılamadı")
             elif final.size != im.size:
-                note = "hedef için küçültüldü"
+                note = _("hedef için küçültüldü")
         else:
             data = _encode(im, "png", 0, reduce_colors)
     if f != "png":
         if target_bytes:
             data, final, used_q, ok = _fit_lossy(im, f, quality, target_bytes, keep_resolution)
             if not ok:
-                note = "hedef boyuta ulaşılamadı"
+                note = _("hedef boyuta ulaşılamadı")
             if fmt == "auto" and src_ext == ".png":
-                note = (note + "; " if note else "") + "PNG hedefe sığmadığı için WebP'ye çevrildi"
-            if final.size != im.size and "ulaşılamadı" not in note:
-                note = (note + "; " if note else "") + "hedef için küçültüldü"
+                note = (note + "; " if note else "") + _("PNG hedefe sığmadığı için WebP'ye çevrildi")
+            if final.size != im.size and ok:
+                note = (note + "; " if note else "") + _("hedef için küçültüldü")
         else:
             used_q = min(quality, Q_MAX[f])
             data = _encode(im, f, used_q)
@@ -229,9 +230,9 @@ def compress_image(path: str, out_dir: str, fmt: str = "auto", quality: int = 82
     resized = final.size != orig_size
     src_form = {".jpeg": "jpg", ".jpg": "jpg", ".png": "png", ".webp": "webp", ".avif": "avif"}.get(src_ext)
     if len(data) >= before and not resized and f == src_form:
-        return ImageResult(None, before, len(data), final.size, "zaten küçük/optimize", used_q)
+        return ImageResult(None, before, len(data), final.size, _("zaten küçük/optimize"), used_q)
 
-    out = os.path.join(out_dir, Path(path).stem + "_kucuk" + EXT[f])
+    out = os.path.join(out_dir, Path(path).stem + _("_kucuk") + EXT[f])
 
     def write(tmp: str):
         with open(tmp, "wb") as fh:

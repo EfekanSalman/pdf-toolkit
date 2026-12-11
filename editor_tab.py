@@ -18,6 +18,7 @@ from tkinterdnd2 import DND_FILES
 
 import converter
 import merger
+from i18n import _
 from ui_common import DropZone, on_theme, pal
 
 THUMB_W, THUMB_H = 128, 176
@@ -47,7 +48,7 @@ class PageEditorTab(ttk.Frame):
 
     # ---------- arayüz ----------
     def _build(self):
-        self.drop = DropZone(self, "PDF'i buraya sürükleyin (veya tıklayıp seçin)", self.open_dialog, height=64)
+        self.drop = DropZone(self, _("PDF'i buraya sürükleyin (veya tıklayıp seçin)"), self.open_dialog, height=64)
         self.drop.pack(fill="x", pady=(0, 8))
         self.drop.drop_target_register(DND_FILES)
         self.drop.dnd_bind("<<Drop>>", self._on_drop)
@@ -56,12 +57,12 @@ class PageEditorTab(ttk.Frame):
 
         bar = ttk.Frame(self)
         bar.pack(fill="x", pady=(0, 8))
-        for text, cmd in [("⟲ Sola döndür", lambda: self.rotate(-90)), ("⟳ Sağa döndür", lambda: self.rotate(90)),
-                          ("⧉ Çoğalt", self.duplicate), ("✕ Sil", self.delete),
-                          ("◀ Sola taşı", lambda: self.shift(-1)), ("Sağa taşı ▶", lambda: self.shift(1)),
-                          ("↶ Geri al", self.undo)]:
+        for text, cmd in [(_("⟲ Sola döndür"), lambda: self.rotate(-90)), (_("⟳ Sağa döndür"), lambda: self.rotate(90)),
+                          (_("⧉ Çoğalt"), self.duplicate), (_("✕ Sil"), self.delete),
+                          (_("◀ Sola taşı"), lambda: self.shift(-1)), (_("Sağa taşı ▶"), lambda: self.shift(1)),
+                          (_("↶ Geri al"), self.undo)]:
             ttk.Button(bar, text=text, command=cmd).pack(side="left", padx=(0, 6))
-        ttk.Button(bar, text="＋ PDF'ten sayfa ekle", command=self.append_dialog).pack(side="right")
+        ttk.Button(bar, text=_("＋ PDF'ten sayfa ekle"), command=self.append_dialog).pack(side="right")
 
         wrap = ttk.Frame(self)
         wrap.pack(fill="both", expand=True)
@@ -75,9 +76,9 @@ class PageEditorTab(ttk.Frame):
 
         bottom = ttk.Frame(self)
         bottom.pack(fill="x", pady=(10, 4))
-        self.status = tk.StringVar(value="Bir PDF açın. Sayfalara tıklayarak seçin, sürükleyerek sıralayın.")
+        self.status = tk.StringVar(value=_("Bir PDF açın. Sayfalara tıklayarak seçin, sürükleyerek sıralayın."))
         ttk.Label(bottom, textvariable=self.status, style="Muted.TLabel").pack(side="left")
-        self.save_btn = ttk.Button(bottom, text="Kaydet", style="Big.Accent.TButton", command=self.save)
+        self.save_btn = ttk.Button(bottom, text=_("Kaydet"), style="Big.Accent.TButton", command=self.save)
         self.save_btn.pack(side="right")
 
         c = self.canvas
@@ -96,14 +97,14 @@ class PageEditorTab(ttk.Frame):
         self.add_paths(self.tk.splitlist(event.data))
 
     def open_dialog(self):
-        p = filedialog.askopenfilename(title="PDF aç", filetypes=[("PDF", "*.pdf")])
+        p = filedialog.askopenfilename(title=_("PDF aç"), filetypes=[("PDF", "*.pdf")])
         if p:
             self.add_paths([p], replace=True)
 
     def append_dialog(self):
         if not self.sources:
             return self.open_dialog()
-        ps = filedialog.askopenfilenames(title="Eklenecek PDF'ler", filetypes=[("PDF", "*.pdf")])
+        ps = filedialog.askopenfilenames(title=_("Eklenecek PDF'ler"), filetypes=[("PDF", "*.pdf")])
         if ps:
             self.add_paths(ps, replace=False)
 
@@ -115,8 +116,8 @@ class PageEditorTab(ttk.Frame):
         if replace is None:
             replace = True
         if replace and self.sources and self.dirty:
-            if not messagebox.askyesno("Kaydedilmemiş değişiklik",
-                                       "Açık PDF'teki değişiklikler kaydedilmedi. Yine de yeni PDF açılsın mı?"):
+            if not messagebox.askyesno(_("Kaydedilmemiş değişiklik"),
+                                       _("Açık PDF'teki değişiklikler kaydedilmedi. Yine de yeni PDF açılsın mı?")):
                 return
         if replace:
             self._reset()
@@ -149,12 +150,12 @@ class PageEditorTab(ttk.Frame):
                 doc = converter._open_fitz(path, pw)
                 break
             except merger.PasswordRequired:
-                pw = simpledialog.askstring("Şifreli PDF", f"'{Path(path).name}' için şifre:",
+                pw = simpledialog.askstring(_("Şifreli PDF"), _("'{name}' için şifre:").format(name=Path(path).name),
                                             show="*", parent=self)
                 if pw is None:
                     return
             except (merger.MergeError, converter.ConvertError) as e:
-                messagebox.showerror("Hata", str(e))
+                messagebox.showerror(_("Hata"), str(e))
                 return
         si = len(self.sources)
         self.sources.append({"path": path, "reader": reader, "doc": doc, "pw": pw})
@@ -243,10 +244,10 @@ class PageEditorTab(ttk.Frame):
 
     def _update_status(self):
         if not self.pages:
-            self.status.set("Bir PDF açın. Sayfalara tıklayarak seçin, sürükleyerek sıralayın.")
+            self.status.set(_("Bir PDF açın. Sayfalara tıklayarak seçin, sürükleyerek sıralayın."))
         else:
-            self.status.set(f"{len(self.pages)} sayfa  •  {len(self.sel)} seçili"
-                            + ("  •  kaydedilmedi" if self.dirty else ""))
+            self.status.set(_("{n} sayfa  •  {sel} seçili").format(n=len(self.pages), sel=len(self.sel))
+                            + (_("  •  kaydedilmedi") if self.dirty else ""))
 
     # ---------- seçim / sürükleme ----------
     def _hit(self, x, y):
@@ -304,7 +305,7 @@ class PageEditorTab(ttk.Frame):
             g = tk.Toplevel(self)
             g.overrideredirect(True)
             g.attributes("-topmost", True)
-            txt = f"Sayfa {d['i'] + 1}" if len(self.sel) <= 1 else f"{len(self.sel)} sayfa"
+            txt = _("Sayfa {n}").format(n=d["i"] + 1) if len(self.sel) <= 1 else _("{n} sayfa").format(n=len(self.sel))
             tk.Label(g, text=f"📄 {txt}", bg=pal()["accent"], fg=pal()["ghost_fg"],
                      font=("Segoe UI Semibold", 10), padx=12, pady=6).pack()
             self.ghost = g
@@ -365,7 +366,7 @@ class PageEditorTab(ttk.Frame):
     def _need_sel(self) -> list[int]:
         s = sorted(self.sel)
         if not s:
-            self.status.set("Önce sayfa seçin (tıklayın; Ctrl/Shift ile çoklu).")
+            self.status.set(_("Önce sayfa seçin (tıklayın; Ctrl/Shift ile çoklu)."))
         return s
 
     def rotate(self, deg):
@@ -422,18 +423,18 @@ class PageEditorTab(ttk.Frame):
     # ---------- kaydet ----------
     def save(self):
         if not self.pages:
-            messagebox.showwarning("Eksik", "Kaydedilecek sayfa yok.")
+            messagebox.showwarning(_("Eksik"), _("Kaydedilecek sayfa yok."))
             return
         first = Path(self.sources[self.pages[0]["src"]]["path"])
         out = filedialog.asksaveasfilename(
-            title="Düzenlenmiş PDF'i kaydet", defaultextension=".pdf", filetypes=[("PDF", "*.pdf")],
-            initialdir=str(first.parent), initialfile=first.stem + "_duzenlendi.pdf")
+            title=_("Düzenlenmiş PDF'i kaydet"), defaultextension=".pdf", filetypes=[("PDF", "*.pdf")],
+            initialdir=str(first.parent), initialfile=first.stem + _("_duzenlendi") + ".pdf")
         if not out:
             return
         out = os.path.normpath(out)
         if any(os.path.normcase(os.path.abspath(s["path"])) == os.path.normcase(os.path.abspath(out))
                for s in self.sources):
-            messagebox.showerror("Hata", "Açık olan PDF'in üstüne yazılamaz. Farklı bir ad seçin.")
+            messagebox.showerror(_("Hata"), _("Açık olan PDF'in üstüne yazılamaz. Farklı bir ad seçin."))
             return
         self.configure(cursor="watch")
         self.update_idletasks()
@@ -450,10 +451,10 @@ class PageEditorTab(ttk.Frame):
             w.close()
             check = merger.PdfReader(tmp)
             if len(check.pages) != len(self.pages):
-                raise RuntimeError("Doğrulama başarısız: sayfa sayısı tutmuyor.")
+                raise RuntimeError(_("Doğrulama başarısız: sayfa sayısı tutmuyor."))
             os.replace(tmp, out)
         except Exception as e:
-            messagebox.showerror("Hata", str(e))
+            messagebox.showerror(_("Hata"), str(e))
             return
         finally:
             self.configure(cursor="")
@@ -461,6 +462,7 @@ class PageEditorTab(ttk.Frame):
                 os.remove(tmp)
         self.dirty = False
         self._update_status()
-        if messagebox.askyesno("Bitti", f"{len(self.pages)} sayfa kaydedildi.\n\n{out}\n\nKlasörde göstereyim mi?"):
+        if messagebox.askyesno(_("Bitti"), _("{n} sayfa kaydedildi.\n\n{path}\n\nKlasörde göstereyim mi?").format(
+                n=len(self.pages), path=out)):
             import subprocess
             subprocess.Popen(["explorer", "/select,", out])
