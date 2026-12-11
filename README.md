@@ -1,71 +1,76 @@
-# PDF Araçları
+# PDF Toolkit (PDF Araçları)
 
-Windows için masaüstü PDF uygulaması. Çevrimdışı çalışır, dosyalarınız bilgisayarınızdan çıkmaz.
+**English** | [Türkçe](README.tr.md)
 
-**Başlatma:** `PDFAraclari.pyw`'ye çift tıklayın (konsol penceresi açmaz) veya `python app.py`.
-**Kurulum:** `python -m pip install -r requirements.txt`
+A desktop PDF toolkit for Windows. It works fully offline — your files never leave your computer.
 
-Araçlar soldaki kenar çubuğunda gruplanır. **⚙ Ayarlar**'dan hangi araçların görüneceğini seçebilir,
-seçimlerin (kalite, klasör, dil…) hatırlanmasını açıp kapatabilir, masaüstü / Başlat menüsü kısayolu ve
-sağ tık menüsü ekleyip kaldırabilirsiniz.
+> The user interface is in Turkish. Tool names are translated in the table below.
 
-| Araç | Ne yapar |
+**Run:** double-click `PDFAraclari.pyw` (no console window) or `python app.py`.
+**Install:** `python -m pip install -r requirements.txt` (Python 3.10+)
+
+Tools are grouped in the left sidebar. In **⚙ Ayarlar** (Settings) you can choose which tools are shown,
+turn on/off remembering your choices (quality, folders, language…), and add or remove desktop / Start menu
+shortcuts and the Explorer right-click menu.
+
+| Tool (UI name) | What it does |
 |---|---|
-| Birleştir | PDF'leri sürükle-bırak, sırala, sayfa seç, birleştir (yer imi opsiyonlu) |
-| Böl | Her sayfa ayrı / her N sayfada bir / aralıklara göre / seçili sayfaları çıkar |
-| Sayfalar | Küçük resimlerle sayfa seç, sürükleyerek sırala, döndür, sil, çoğalt, başka PDF'ten sayfa ekle, geri al |
-| Sayfa düzeni | Bir kâğıda 2/4/6/8/9/16 sayfa, tüm sayfaları A4/A3/A5/Letter'a eşitle, kenar kırp (otomatik/mm), kitapçık |
-| Yer imleri | İçindekiler ekle, düzenle, sırala, iç içe al; yazı boyutuna göre başlıkları otomatik bul |
-| Dönüştür | PDF↔Word, Excel→PDF, PowerPoint→PDF, PDF→Resim, PDF→Metin, Resim→PDF, HEIC→JPG |
-| İçerik çıkar | Gömülü resimler (orijinal kalitede), tablolar → Excel, PDF'e ekli dosyalar |
-| OCR | Taranmış PDF → aranabilir PDF / Word / metin (Tesseract gerekir) |
-| PDF sıkıştır | Hafif / Orta / Güçlü; sonucu ve kazancı gösterir |
-| Resim küçült | PNG / JPG / WebP / AVIF / HEIC: kalite, en uzun kenar, **hedef boyut (MB)**, biçim değiştirme |
-| Şifre | AES-256 şifre koy / şifreyi kaldır |
-| Karart | TC kimlik no, IBAN, telefon, e-posta, kart no, yazdığınız kelimeler ve elle seçilen alanlar **kalıcı silinir** |
-| Bilgi temizle | PDF: yazar, başlık, program, tarih, XMP. Fotoğraf: konum (GPS), kamera, tarih — kayıpsız |
-| İmza | Resim seç ya da fareyle çiz, sayfada yerleştir (görsel imza, e-imza değildir) |
-| Damga | Filigran ve sayfa numarası (Türkçe karakter destekli) |
-| Form doldur | Doldurulabilir PDF formlarını doldur; istenirse sabitle (düzenlenemez yap) |
-| Karşılaştır | İki sürümü kelime kelime karşılaştırır; yan yana renkli rapor PDF'i |
-| Klasör izle | Bir klasöre atılan dosyaları uygulama açıkken otomatik sıkıştır / OCR'la / temizle / PDF'e çevir |
+| Merge (Birleştir) | Drag & drop PDFs, reorder, pick page ranges, merge (optional bookmark per file) |
+| Split (Böl) | Every page separately / every N pages / by ranges / extract selected pages |
+| Pages (Sayfalar) | Thumbnail editor: select, drag to reorder, rotate, delete, duplicate, insert pages from another PDF, undo |
+| Page layout (Sayfa düzeni) | 2/4/6/8/9/16 pages per sheet, resize all pages to A4/A3/A5/Letter, crop margins (auto or mm), booklet |
+| Bookmarks (Yer imleri) | Add, edit, reorder and nest the table of contents; auto-detect headings by font size |
+| Convert (Dönüştür) | PDF↔Word, Excel→PDF, PowerPoint→PDF, PDF→Image, PDF→Text, Image→PDF, HEIC→JPG |
+| Extract (İçerik çıkar) | Embedded images (original quality), tables → Excel, file attachments |
+| OCR | Scanned PDF → searchable PDF / Word / text (requires Tesseract) |
+| Compress PDF (PDF sıkıştır) | Light / Medium / Strong; shows the size saved |
+| Shrink images (Resim küçült) | PNG / JPG / WebP / AVIF / HEIC: quality, max side, **target size (MB)**, format conversion |
+| Password (Şifre) | Add AES-256 password / remove password |
+| Redact (Karart) | Turkish ID numbers, IBANs, phone numbers, e-mails, card numbers, your own words and hand-drawn areas are **permanently removed** |
+| Clean metadata (Bilgi temizle) | PDF: author, title, producer, dates, XMP. Photos: location (GPS), camera, date — lossless |
+| Signature (İmza) | Pick an image or draw with the mouse, place it on the page (visual signature, not a certified e-signature) |
+| Stamp (Damga) | Watermark and page numbers (Unicode / Turkish characters supported) |
+| Fill forms (Form doldur) | Fill fillable PDF forms; optionally flatten them (make non-editable) |
+| Compare (Karşılaştır) | Word-by-word comparison of two versions; side-by-side color-coded report PDF |
+| Watch folder (Klasör izle) | While the app is open, files dropped into a folder are automatically compressed / OCR'd / cleaned / converted to PDF |
 
-Çıktılar önce geçici dosyaya yazılır ve doğrulanır; var olan dosyanın üstüne yazılmaz.
-Excel / PowerPoint / Word → PDF için Microsoft Office ya da LibreOffice gerekir.
+Output is first written to a temporary file and verified; existing files are never overwritten.
+Excel / PowerPoint / Word → PDF requires Microsoft Office or LibreOffice.
 
-## Sağ tık menüsü
-Uygulamada **Sağ tık menüsü…** düğmesi, PDF'lere sağ tıklayınca "PDF Araçları ile …" seçeneklerini ekler
-(yalnızca sizin kullanıcı hesabınızda, yönetici izni gerekmez; aynı düğmeyle kaldırılır).
-Windows 11'de "Diğer seçenekleri göster" altında görünür. Birden çok PDF seçerseniz hepsi birlikte açılır.
+## Right-click menu
+The button under **⚙ Ayarlar → Windows** adds "PDF Araçları ile …" entries to the right-click menu of PDF files
+(for your user account only, no admin rights needed; removed from the same place).
+On Windows 11 they appear under "Show more options". If you select several PDFs, they all open together.
 
-## Komut satırı (toplu iş)
+## Command line (batch jobs)
 ```
-python cli.py merge a.pdf b.pdf -o birlesik.pdf
+python cli.py merge a.pdf b.pdf -o merged.pdf
 python cli.py compress *.pdf --level medium
-python cli.py split rapor.pdf --mode ranges --value "1-3, 4-6"
-python cli.py ocr tarama.pdf --lang tur+eng --output docx
-python cli.py redact form.pdf --patterns tc,iban --terms "Ayşe Yılmaz"
-python cli.py clean foto.jpg rapor.pdf
-python cli.py compare eski.pdf yeni.pdf
-python cli.py office tablo.xlsx sunum.pptx
+python cli.py split report.pdf --mode ranges --value "1-3, 4-6"
+python cli.py ocr scan.pdf --lang tur+eng --output docx
+python cli.py redact form.pdf --patterns tc,iban,phone,email,card --terms "Jane Doe"
+python cli.py clean photo.jpg report.pdf
+python cli.py compare old.pdf new.pdf
+python cli.py office sheet.xlsx slides.pptx
 python cli.py shell install   # / uninstall / status
 ```
 
-## OCR için
-`winget install UB-Mannheim.TesseractOCR` (Türkçe için kurulumda "Turkish" dil verisini seçin).
+## OCR
+`winget install UB-Mannheim.TesseractOCR` (select the language data you need during setup, e.g. "Turkish").
 
-## Lisans
+## License
 Copyright (C) 2026 Efekan Salman
 
-Bu proje **GNU Affero Genel Kamu Lisansı v3.0 (AGPL-3.0-or-later)** ile lisanslanmıştır; tam metin [LICENSE](LICENSE) dosyasındadır.
+This project is licensed under the **GNU Affero General Public License v3.0 (AGPL-3.0-or-later)**;
+see the [LICENSE](LICENSE) file for the full text.
 
-- Herkes ücretsiz kullanabilir, inceleyebilir, değiştirebilir ve dağıtabilir; ticari kullanım da dahil.
-- Programı (değiştirilmiş ya da değiştirilmemiş) dağıtan veya internet üzerinden hizmet olarak sunan herkes,
-  **tüm kaynak kodunu aynı lisansla açmak** ve telif bildirimini korumak zorundadır.
-- Kaynak kodunu açmadan (kapalı/ticari bir üründe) kullanmak isteyenler için ayrı bir ticari lisans mümkündür;
-  bunun için proje sahibiyle GitHub üzerinden iletişime geçin.
+- Anyone may use, study, modify and distribute it free of charge, including for commercial purposes.
+- Anyone who distributes the program (modified or not) or offers it as a network service must
+  **release the complete source code under the same license** and keep the copyright notice.
+- If you want to use it without releasing your source code (e.g. in a closed/commercial product), a separate
+  commercial license is available — contact the author via GitHub.
 
-**Üçüncü taraf kütüphaneler:** [PyMuPDF](https://pymupdf.readthedocs.io/) da AGPL-3.0 (ya da Artifex ticari lisansı)
-ile lisanslıdır. Bu projenin ticari lisansı PyMuPDF'i kapsamaz; kapalı kullanımda PyMuPDF için Artifex'ten ayrıca
-lisans alınması gerekir. Diğer bağımlılıklar (pypdf, Pillow, pdf2docx, openpyxl, tkinterdnd2, sv_ttk vb.) MIT/BSD
-gibi serbest lisanslıdır.
+**Third-party libraries:** [PyMuPDF](https://pymupdf.readthedocs.io/) is also licensed under AGPL-3.0 (or an Artifex
+commercial license). This project's commercial license does not cover PyMuPDF; closed-source use requires a separate
+license from Artifex. Other dependencies (pypdf, Pillow, pdf2docx, openpyxl, tkinterdnd2, sv_ttk, etc.) use permissive
+licenses such as MIT/BSD.
