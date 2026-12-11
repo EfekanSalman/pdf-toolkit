@@ -4,6 +4,8 @@
 
 A desktop PDF toolkit for Windows. It works fully offline — your files never leave your computer.
 
+![PDF Toolkit — merge](docs/screenshots/merge.png)
+
 > The user interface is in Turkish. Tool names are translated in the table below.
 
 **Run:** double-click `PDFAraclari.pyw` (no console window) or `python app.py`.
@@ -12,6 +14,8 @@ A desktop PDF toolkit for Windows. It works fully offline — your files never l
 Tools are grouped in the left sidebar. In **⚙ Ayarlar** (Settings) you can choose which tools are shown,
 turn on/off remembering your choices (quality, folders, language…), and add or remove desktop / Start menu
 shortcuts and the Explorer right-click menu.
+
+<img src="docs/screenshots/settings.png" alt="Settings" width="420">
 
 | Tool (UI name) | What it does |
 |---|---|
@@ -36,6 +40,16 @@ shortcuts and the Explorer right-click menu.
 
 Output is first written to a temporary file and verified; existing files are never overwritten.
 Excel / PowerPoint / Word → PDF requires Microsoft Office or LibreOffice.
+
+
+## Screenshots
+
+| | |
+|---|---|
+| ![Page editor: reorder, rotate, delete](docs/screenshots/editor.png) | ![Redact: ID numbers, IBANs, e-mails…](docs/screenshots/redact.png) |
+| Page editor: reorder, rotate, delete | Redact: ID numbers, IBANs, e-mails… |
+| ![Compare two versions](docs/screenshots/compare.png) | ![Shrink images (dark theme)](docs/screenshots/image_dark.png) |
+| Compare two versions | Shrink images (dark theme) |
 
 ## Right-click menu
 The button under **⚙ Ayarlar → Windows** adds "PDF Araçları ile …" entries to the right-click menu of PDF files

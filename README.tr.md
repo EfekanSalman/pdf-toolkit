@@ -4,12 +4,16 @@
 
 Windows için masaüstü PDF uygulaması. Çevrimdışı çalışır, dosyalarınız bilgisayarınızdan çıkmaz.
 
+![PDF Araçları — birleştir](docs/screenshots/merge.png)
+
 **Başlatma:** `PDFAraclari.pyw`'ye çift tıklayın (konsol penceresi açmaz) veya `python app.py`.
 **Kurulum:** `python -m pip install -r requirements.txt`
 
 Araçlar soldaki kenar çubuğunda gruplanır. **⚙ Ayarlar**'dan hangi araçların görüneceğini seçebilir,
 seçimlerin (kalite, klasör, dil…) hatırlanmasını açıp kapatabilir, masaüstü / Başlat menüsü kısayolu ve
 sağ tık menüsü ekleyip kaldırabilirsiniz.
+
+<img src="docs/screenshots/settings.png" alt="Ayarlar" width="420">
 
 | Araç | Ne yapar |
 |---|---|
@@ -34,6 +38,16 @@ sağ tık menüsü ekleyip kaldırabilirsiniz.
 
 Çıktılar önce geçici dosyaya yazılır ve doğrulanır; var olan dosyanın üstüne yazılmaz.
 Excel / PowerPoint / Word → PDF için Microsoft Office ya da LibreOffice gerekir.
+
+
+## Ekran görüntüleri
+
+| | |
+|---|---|
+| ![Sayfa düzenleyici: sırala, döndür, sil](docs/screenshots/editor.png) | ![Karart: TC no, IBAN, e-posta…](docs/screenshots/redact.png) |
+| Sayfa düzenleyici: sırala, döndür, sil | Karart: TC no, IBAN, e-posta… |
+| ![İki sürümü karşılaştır](docs/screenshots/compare.png) | ![Resim küçült (koyu tema)](docs/screenshots/image_dark.png) |
+| İki sürümü karşılaştır | Resim küçült (koyu tema) |
 
 ## Sağ tık menüsü
 **⚙ Ayarlar → Windows** bölümündeki düğme, PDF'lere sağ tıklayınca "PDF Araçları ile …" seçeneklerini ekler
