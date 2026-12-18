@@ -13,6 +13,8 @@ Araçlar soldaki kenar çubuğunda gruplanır. **⚙ Ayarlar**'dan arayüz dilin
 seçimlerin (kalite, klasör, dil…) hatırlanmasını açıp kapatabilir, masaüstü / Başlat menüsü kısayolu ve
 sağ tık menüsü ekleyip kaldırabilirsiniz.
 
+Uzun işlemlerde (birleştirme, OCR, dönüştürme, toplu işler) **İptal** düğmesi çıkar; işi temiz biçimde durdurur, yarım dosya bırakmaz.
+
 <img src="docs/screenshots/settings.png" alt="Ayarlar" width="420">
 
 | Araç | Ne yapar |

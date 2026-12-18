@@ -15,6 +15,7 @@ from tkinterdnd2 import DND_FILES
 
 import merger
 from errors import explain, password_prompt
+from cancel import Cancelled, Token, bind
 from i18n import _
 from ui_common import DragReorderMixin, DropZone, human_size, row_tag, style_tree
 
@@ -31,6 +32,7 @@ class MergeTab(DragReorderMixin, ttk.Frame):
         self.bookmarks = tk.BooleanVar(value=False)
         self.q: queue.Queue = queue.Queue()
         self.busy = False
+        self.token = None
 
         self._build()
         self._setup_events()
@@ -280,7 +282,8 @@ class MergeTab(DragReorderMixin, ttk.Frame):
             return
         out = os.path.normpath(out)
         self.busy = True
-        self.merge_btn.state(["disabled"])
+        token = self.token = Token()
+        self.merge_btn.configure(text=_("✕  İptal"), command=self.cancel)
         self.progress.configure(value=0, maximum=len(self.items))
         self.status.set(_("Birleştiriliyor…"))
 
@@ -290,16 +293,26 @@ class MergeTab(DragReorderMixin, ttk.Frame):
 
         def work():
             try:
-                n = merger.merge_pdfs(
-                    work_items, out, pws, bm,
-                    progress=lambda d, t: self.q.put(("p", d)),
-                )
+                with bind(token):
+                    n = merger.merge_pdfs(
+                        work_items, out, pws, bm,
+                        progress=lambda d, t: self.q.put(("p", d)),
+                    )
                 self.q.put(("ok", (out, n)))
+            except Cancelled:
+                self.q.put(("cancel", None))
             except Exception as e:
                 self.q.put(("err", explain(e)))
 
         threading.Thread(target=work, daemon=True).start()
         self.after(80, self._poll)
+
+    def cancel(self):
+        """Birleştirmeyi durdurur; yarım dosya bırakmaz."""
+        if self.busy and self.token:
+            self.token.set()
+            self.merge_btn.state(["disabled"])
+            self.status.set(_("İptal ediliyor… (geçerli adım bitince durur)"))
 
     def _poll(self):
         try:
@@ -309,8 +322,13 @@ class MergeTab(DragReorderMixin, ttk.Frame):
                     self.progress.configure(value=val)
                     continue
                 self.busy = False
+                self.token = None
+                self.merge_btn.configure(text=_("Birleştir"), command=self.start_merge)
                 self.merge_btn.state(["!disabled"])
-                if kind == "ok":
+                if kind == "cancel":
+                    self.progress.configure(value=0)
+                    self.status.set(_("İptal edildi: birleşik dosya oluşturulmadı."))
+                elif kind == "ok":
                     out, n = val
                     self.progress.configure(value=self.progress["maximum"])
                     self.status.set(_("Tamam: {n} sayfa kaydedildi.").format(n=n))

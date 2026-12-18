@@ -16,6 +16,7 @@ from tkinterdnd2 import DND_FILES
 import converter
 import merger
 from errors import explain, for_file, password_prompt
+from cancel import Cancelled, Token, bind
 from i18n import _
 from ui_common import DragReorderMixin, DropZone, row_tag, style_tree
 
@@ -43,6 +44,7 @@ class ConvertTab(DragReorderMixin, ttk.Frame):
         self.passwords: dict[str, str] = {}
         self.q: queue.Queue = queue.Queue()
         self.busy = False
+        self.token = None
         self.mode = tk.StringVar(value=next(iter(MODES)))
         self.out_dir = tk.StringVar(value="")
         self.range_var = tk.StringVar(value="")
@@ -282,40 +284,62 @@ class ConvertTab(DragReorderMixin, ttk.Frame):
         fmt, dpi = self.fmt.get().lower(), int(self.dpi.get())
 
         self.busy = True
-        self.run_btn.state(["disabled"])
+        token = self.token = Token()
+        self.run_btn.configure(text=_("✕  İptal"), command=self.cancel)
         self.progress.configure(value=0, maximum=max(len(jobs), 1))
         self.status.set(_("Dönüştürülüyor… (büyük dosyalarda birkaç dakika sürebilir)"))
 
         def work():
-            results, errors = [], []
-            if key == "img2pdf":
+            results, errors, cancelled = [], [], False
+            with bind(token):
                 try:
-                    results.append(converter.images_to_pdf(paths, img_pdf_out))
-                except Exception as e:
-                    errors.append(explain(e))
-                self.q.put(("p", 1))
-            else:
-                for i, (p, out_dir) in enumerate(jobs):
-                    try:
-                        if key == "pdf2docx":
-                            results.append(converter.pdf_to_docx(p, out_dir, pws.get(p), ranges))
-                        elif key == "pdf2img":
-                            results += converter.pdf_to_images(p, out_dir, fmt, dpi, pws.get(p), ranges)
-                        elif key == "pdf2txt":
-                            results.append(converter.pdf_to_text(p, out_dir, pws.get(p), ranges))
-                        elif key == "word2pdf":
-                            results.append(converter.docx_to_pdf(p, out_dir))
-                        elif key in ("xls2pdf", "ppt2pdf"):
-                            results.append(converter.office_to_pdf(p, out_dir))
-                        elif key == "heic2jpg":
-                            results.append(converter.heic_to_jpg(p, out_dir))
-                    except Exception as e:
-                        errors.append(for_file(e, Path(p).name))
-                    self.q.put(("p", i + 1))
-            self.q.put(("done", (results, errors)))
+                    self._convert_all(key, jobs, paths, img_pdf_out, pws, ranges, fmt, dpi, results, errors, token)
+                except Cancelled:
+                    cancelled = True
+            self.q.put(("done", (results, errors, cancelled)))
 
         threading.Thread(target=work, daemon=True).start()
         self.after(100, self._poll)
+
+    def _convert_all(self, key, jobs, paths, img_pdf_out, pws, ranges, fmt, dpi, results, errors, token):
+        """Seçilen dönüştürmeyi çalıştırır (iş parçacığında); iptalde Cancelled fırlatır."""
+        if key == "img2pdf":
+            try:
+                results.append(converter.images_to_pdf(paths, img_pdf_out))
+            except Cancelled:
+                raise
+            except Exception as e:
+                errors.append(explain(e))
+            self.q.put(("p", 1))
+        else:
+            for i, (p, out_dir) in enumerate(jobs):
+                if token.is_set():
+                    raise Cancelled()
+                try:
+                    if key == "pdf2docx":
+                        results.append(converter.pdf_to_docx(p, out_dir, pws.get(p), ranges))
+                    elif key == "pdf2img":
+                        results += converter.pdf_to_images(p, out_dir, fmt, dpi, pws.get(p), ranges)
+                    elif key == "pdf2txt":
+                        results.append(converter.pdf_to_text(p, out_dir, pws.get(p), ranges))
+                    elif key == "word2pdf":
+                        results.append(converter.docx_to_pdf(p, out_dir))
+                    elif key in ("xls2pdf", "ppt2pdf"):
+                        results.append(converter.office_to_pdf(p, out_dir))
+                    elif key == "heic2jpg":
+                        results.append(converter.heic_to_jpg(p, out_dir))
+                except Cancelled:
+                    raise
+                except Exception as e:
+                    errors.append(for_file(e, Path(p).name))
+                self.q.put(("p", i + 1))
+
+    def cancel(self):
+        """Dönüştürmeyi durdurur: geçerli adım biter bitmez durur, yarım dosya bırakmaz."""
+        if self.busy and self.token:
+            self.token.set()
+            self.run_btn.state(["disabled"])
+            self.status.set(_("İptal ediliyor… (geçerli adım bitince durur)"))
 
     def _poll(self):
         try:
@@ -325,8 +349,15 @@ class ConvertTab(DragReorderMixin, ttk.Frame):
                     self.progress.configure(value=val)
                     continue
                 self.busy = False
+                self.token = None
+                self.run_btn.configure(text=_("Dönüştür"), command=self.start)
                 self.run_btn.state(["!disabled"])
-                results, errors = val
+                results, errors, cancelled = val
+                if cancelled:
+                    self.status.set(_("İptal edildi: {n} çıktı tamamlanmıştı.").format(n=len(results)))
+                    if errors:
+                        messagebox.showerror(_("Bazı dosyalar çevrilemedi"), "\n\n".join(errors))
+                    return
                 self.status.set(_("Bitti: {n} çıktı").format(n=len(results))
                                 + (_(", {n} hata").format(n=len(errors)) if errors else ""))
                 if errors:

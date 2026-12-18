@@ -20,6 +20,7 @@ from tkinterdnd2 import DND_FILES
 
 import merger
 from errors import for_file, password_prompt
+from cancel import Cancelled, Token, bind
 from i18n import _
 from ui_common import DragReorderMixin, DropZone, human_size, row_tag, style_tree
 
@@ -42,6 +43,7 @@ class BatchTab(DragReorderMixin, ttk.Frame):
         self.passwords: dict[str, str] = {}
         self.q: queue.Queue = queue.Queue()
         self.busy = False
+        self.token = None
         self.out_dir = tk.StringVar(value="")
         self._build()
         self._setup_events()
@@ -242,7 +244,8 @@ class BatchTab(DragReorderMixin, ttk.Frame):
         pws = dict(self.passwords)
 
         self.busy = True
-        self.run_btn.state(["disabled"])
+        token = self.token = Token()
+        self.run_btn.configure(text=_("✕  İptal"), command=self.cancel)
         self.progress.configure(value=0, maximum=len(jobs))
         self.status.set(_("Çalışıyor… (büyük dosyalarda birkaç dakika sürebilir)"))
 
@@ -250,18 +253,25 @@ class BatchTab(DragReorderMixin, ttk.Frame):
             self.q.put(("say", text))
 
         def work():
-            results, errors, notes = [], [], []
-            for i, (p, od) in enumerate(jobs):
-                try:
-                    res = self.process(p, od, ctx, pws.get(p), say)
-                    outs, note = res if isinstance(res, tuple) else (res, None)
-                    results += list(outs)
-                    if note:
-                        notes.append(note)
-                except Exception as e:
-                    errors.append(for_file(e, Path(p).name))
-                self.q.put(("p", i + 1))
-            self.q.put(("done", (results, errors, notes)))
+            results, errors, notes, cancelled = [], [], [], False
+            with bind(token):
+                for i, (p, od) in enumerate(jobs):
+                    if token.is_set():
+                        cancelled = True
+                        break
+                    try:
+                        res = self.process(p, od, ctx, pws.get(p), say)
+                        outs, note = res if isinstance(res, tuple) else (res, None)
+                        results += list(outs)
+                        if note:
+                            notes.append(note)
+                    except Cancelled:
+                        cancelled = True
+                        break
+                    except Exception as e:
+                        errors.append(for_file(e, Path(p).name))
+                    self.q.put(("p", i + 1))
+            self.q.put(("done", (results, errors, notes, cancelled)))
 
         threading.Thread(target=work, daemon=True).start()
         self.after(100, self._poll)
@@ -281,9 +291,23 @@ class BatchTab(DragReorderMixin, ttk.Frame):
             pass
         self.after(100, self._poll)
 
-    def _finish(self, results, errors, notes):
+    def cancel(self):
+        """İşi durdurur: geçerli adım biter bitmez durur, yarım dosya bırakmaz."""
+        if self.busy and self.token:
+            self.token.set()
+            self.run_btn.state(["disabled"])
+            self.status.set(_("İptal ediliyor… (geçerli adım bitince durur)"))
+
+    def _finish(self, results, errors, notes, cancelled=False):
         self.busy = False
+        self.token = None
+        self.run_btn.configure(text=self.RUN_TEXT, command=self.start)
         self.run_btn.state(["!disabled"])
+        if cancelled:
+            self.status.set(_("İptal edildi: {n} çıktı tamamlanmıştı.").format(n=len(results)))
+            if errors:
+                messagebox.showerror(_("Bazı dosyalar işlenemedi"), "\n\n".join(errors))
+            return
         self.status.set(_("Bitti: {n} çıktı").format(n=len(results)) + (_(", {n} hata").format(n=len(errors)) if errors else ""))
         if errors:
             messagebox.showerror(_("Bazı dosyalar işlenemedi"), "\n\n".join(errors))

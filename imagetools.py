@@ -19,6 +19,7 @@ from typing import Optional
 from PIL import Image, ImageFilter, ImageOps
 
 from converter import ConvertError, _atomic_save, register_heif
+from cancel import checkpoint
 from i18n import _
 
 register_heif()  # iPhone HEIC fotoğrafları
@@ -120,6 +121,7 @@ def _fit_lossy(im, fmt, q_floor, target, keep_resolution=False):
         return hit[0], im, hit[1], True
     lo, hi, best = 0.05, 1.0, None
     for _step in range(9):
+        checkpoint()
         mid = (lo + hi) / 2
         img = _resized(im, mid)
         d = _encode(img, fmt, q_floor)
@@ -148,6 +150,7 @@ def _fit_png(im, target, reduce_colors, allow_scale=True):
         return d, im, False
     lo, hi, best = 0.05, 1.0, None
     for _step in range(9):
+        checkpoint()
         mid = (lo + hi) / 2
         img = _resized(im, mid)
         dd = _encode(img, "png", 0, True)

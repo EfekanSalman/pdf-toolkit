@@ -17,6 +17,7 @@ from pypdf import PdfReader, PdfWriter
 from pypdf.errors import PdfReadError
 
 from errors import explain
+from cancel import Cancelled, checkpoint, discard
 from i18n import _
 
 
@@ -117,6 +118,7 @@ def merge_pdfs(
     total = len(norm)
 
     for i, (p, rng) in enumerate(norm):
+        checkpoint()
         reader = open_pdf(p, passwords.get(p))
         idx = parse_ranges(rng, len(reader.pages))
         expected_pages += len(idx)
@@ -132,6 +134,7 @@ def merge_pdfs(
         if progress:
             progress(i + 1, total)
 
+    checkpoint()
     out_dir = os.path.dirname(os.path.abspath(output)) or "."
     if not os.path.isdir(out_dir):
         raise MergeError(_("Kayıt klasörü bulunamadı: {dir}").format(dir=out_dir))

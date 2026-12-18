@@ -17,6 +17,7 @@ from typing import Callable, Optional, Sequence
 
 from errors import explain
 import merger
+from cancel import Cancelled, checkpoint, discard
 from i18n import _
 
 
@@ -142,12 +143,17 @@ def pdf_to_images(pdf: str, out_dir: str, fmt: str = "png", dpi: int = 150,
             target = unique_path(os.path.join(out_dir, Path(pdf).stem + _("_sayfalar")))
             os.makedirs(target)
         outs = []
-        for idx in pages:
-            pix = doc[idx].get_pixmap(dpi=dpi, alpha=False)
-            name = _("{stem}_sayfa{num}").format(stem=Path(pdf).stem, num=f"{idx + 1:0{width}d}")
-            out = unique_path(os.path.join(target, f"{name}.{fmt}"))
-            pix.save(out)
-            outs.append(out)
+        try:
+            for idx in pages:
+                checkpoint()
+                pix = doc[idx].get_pixmap(dpi=dpi, alpha=False)
+                name = _("{stem}_sayfa{num}").format(stem=Path(pdf).stem, num=f"{idx + 1:0{width}d}")
+                out = unique_path(os.path.join(target, f"{name}.{fmt}"))
+                pix.save(out)
+                outs.append(out)
+        except Cancelled:
+            discard(outs, target if target != out_dir else None)
+            raise
         return outs
     finally:
         doc.close()
@@ -159,7 +165,10 @@ def pdf_to_text(pdf: str, out_dir: str, password: Optional[str] = None,
     doc = _open_fitz(pdf, password)
     try:
         pages = _pages(doc, ranges)
-        chunks = [doc[i].get_text("text") for i in pages]
+        chunks = []
+        for i in pages:
+            checkpoint()
+            chunks.append(doc[i].get_text("text"))
     finally:
         doc.close()
     text = "\n\n".join(_("--- Sayfa {n} ---").format(n=i + 1) + "\n" + t for i, t in zip(pages, chunks))
@@ -186,6 +195,7 @@ def images_to_pdf(images: Sequence[str], out_pdf: str) -> str:
 
     def write(tmp: str):
         for img in images:
+            checkpoint()
             try:
                 try:
                     with pymupdf.open(img) as idoc:

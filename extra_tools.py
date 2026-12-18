@@ -21,6 +21,7 @@ from typing import Callable, Optional
 import pymupdf
 
 from converter import ConvertError, _atomic_save, _open_fitz, _pages, unique_path
+from cancel import Cancelled, checkpoint, discard
 from i18n import _
 from pdftools import font_path
 
@@ -100,6 +101,7 @@ def redact_pdf(pdf: str, out_dir: str, *, terms: list[str] = (), patterns: list[
         kinds: Counter = Counter()
         has_text = False
         for i, page in enumerate(doc):
+            checkpoint()
             if say and i % 5 == 0:
                 say(_("{name}: sayfa {i}/{n} taranıyor").format(name=Path(pdf).name, i=i + 1, n=len(doc)))
             # Bölünmez boşluk / yumuşak tire gibi karakterler kalıpları kaçırtmasın
@@ -392,6 +394,7 @@ def nup_pdf(pdf: str, out_dir: str, per_sheet: int = 2, paper: str = "A4", range
                     best = (scale, W, H, c, r, cw, ch)
         _scale, W, H, c, r, cw, ch = best
         for k in range(0, len(idx), per_sheet):
+            checkpoint()
             sheet = out.new_page(width=W, height=H)
             for j, pno in enumerate(idx[k:k + per_sheet]):
                 col, row = j % c, j // c
@@ -415,6 +418,7 @@ def fit_paper_pdf(pdf: str, out_dir: str, paper: str = "A4", margin_mm: float = 
         pw, ph = PAPERS[paper]
         m = margin_mm * MM
         for pno in idx:
+            checkpoint()
             r = src[pno].rect
             W, H = (ph, pw) if r.width > r.height else (pw, ph)
             page = out.new_page(width=W, height=H)
@@ -458,6 +462,7 @@ def crop_pdf(pdf: str, out_dir: str, *, auto: bool = True, margins_mm=(10, 10, 1
                 raise ConvertError(_("Sayfalar boş görünüyor, kırpılacak içerik bulunamadı."))
             pad = pad_mm * MM
         for i in idx:
+            checkpoint()
             page = doc[i]
             r = page.rect
             if auto:
@@ -494,6 +499,7 @@ def booklet_pdf(pdf: str, out_dir: str, paper: str = "A4", password: Optional[st
             order.append((2 * s + 1, total - 2 - 2 * s))      # arka yüz
         m = 14
         for left, right in order:
+            checkpoint()
             sheet = out.new_page(width=W, height=H)
             for k, pno in enumerate((left, right)):
                 if pno < n:
@@ -517,6 +523,7 @@ class CompareResult:
 def _words(doc):
     out = []
     for page in doc:
+        checkpoint()
         for w in page.get_text("words", sort=True):
             out.append((page.number, pymupdf.Rect(w[:4]), w[4]))
     return out
@@ -568,6 +575,7 @@ def compare_pdfs(old: str, new: str, out_dir: str, pw_old: Optional[str] = None,
         fp = font_path()
         m, head = 16, 34
         for i in range(max(len(a), len(b))):
+            checkpoint()
             ra = a[i].rect if i < len(a) else None
             rb = b[i].rect if i < len(b) else None
             w1 = ra.width if ra else rb.width
@@ -606,6 +614,7 @@ def extract_images(pdf: str, out_dir: str, min_px: int = 48, ranges: str = "",
         seen, outs = set(), []
         target = None
         for i in idx:
+            checkpoint()
             for img in doc[i].get_images(full=True):
                 xref, smask, w, h = img[0], img[1], img[2], img[3]
                 if xref in seen or w < min_px or h < min_px:
@@ -636,6 +645,9 @@ def extract_images(pdf: str, out_dir: str, min_px: int = 48, ranges: str = "",
             raise ConvertError(_("'{name}' içinde (en az {px}px) gömülü resim yok.").format(
                 name=Path(pdf).name, px=min_px))
         return outs
+    except Cancelled:
+        discard(outs, target)  # yalnızca bu işlemin açtığı klasör
+        raise
     finally:
         doc.close()
 
@@ -652,6 +664,7 @@ def extract_tables(pdf: str, out_dir: str, ranges: str = "", password: Optional[
         wb.remove(wb.active)
         n = 0
         for i in _pages(doc, ranges):
+            checkpoint()
             if say:
                 say(_("{name}: tablo aranıyor, sayfa {n}").format(name=Path(pdf).name, n=i + 1))
             for k, t in enumerate(doc[i].find_tables().tables, 1):
@@ -795,6 +808,7 @@ def guess_toc(pdf: str, password: Optional[str] = None, levels: int = 3) -> list
     try:
         lines, sizes = [], Counter()
         for page in doc:
+            checkpoint()
             for b in page.get_text("dict")["blocks"]:
                 for ln in b.get("lines", []):
                     spans = [s for s in ln["spans"] if s["text"].strip()]

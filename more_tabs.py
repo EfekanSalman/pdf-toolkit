@@ -17,6 +17,7 @@ from tkinterdnd2 import DND_FILES
 
 import extra_tools as X
 import merger
+from cancel import Cancelled, Token, bind
 from errors import explain, for_file, password_prompt
 from i18n import _
 from ui_common import DropZone, on_theme, pal, row_tag, style_tree
@@ -64,15 +65,26 @@ class Worker:
         self.w = widget
         self.on_say = on_say
         self.q: queue.Queue = queue.Queue()
+        self.token = None
 
     def say(self, text: str):
         """İş parçacığından güvenle durum mesajı gönderir."""
         self.q.put(("say", text))
 
+    def cancel(self):
+        """Çalışan işi durdurur (iptal edilince done('cancel', None) çağrılır)."""
+        if self.token:
+            self.token.set()
+
     def run(self, fn, done):
+        self.token = token = Token()
+
         def work():
             try:
-                self.q.put(("ok", fn()))
+                with bind(token):
+                    self.q.put(("ok", fn()))
+            except Cancelled:
+                self.q.put(("cancel", None))
             except Exception as e:
                 self.q.put(("err", e))
 
@@ -173,13 +185,22 @@ class CompareTab(ttk.Frame):
         if not a or not b:
             messagebox.showwarning(_("Eksik"), _("Eski ve yeni PDF'i seçin."))
             return
-        self.run_btn.state(["disabled"])
+        self.run_btn.configure(text=_("✕  İptal"), command=self._cancel)
         self.status.set(_("Karşılaştırılıyor…"))
         out_dir = str(Path(b[0]).parent)
         self.worker.run(lambda: X.compare_pdfs(a[0], b[0], out_dir, a[1], b[1], self.worker.say), self._done)
 
+    def _cancel(self):
+        self.worker.cancel()
+        self.run_btn.state(["disabled"])
+        self.status.set(_("İptal ediliyor… (geçerli adım bitince durur)"))
+
     def _done(self, kind, val):
+        self.run_btn.configure(text=_("Karşılaştır"), command=self.start)
         self.run_btn.state(["!disabled"])
+        if kind == "cancel":
+            self.status.set(_("İptal edildi."))
+            return
         if kind == "err":
             self.status.set(_("Hata"))
             messagebox.showerror(_("Karşılaştırılamadı"), str(val))

@@ -16,6 +16,8 @@ Tools are grouped in the left sidebar. In **⚙ Settings** you can pick the lang
 turn on/off remembering your choices (quality, folders, language…), and add or remove desktop / Start menu
 shortcuts and the Explorer right-click menu.
 
+Long jobs (merge, OCR, conversions, batch runs) show a **Cancel** button that stops them cleanly and leaves no half-written files.
+
 <img src="docs/screenshots/en/settings.png" alt="Settings" width="420">
 
 | Tool (UI name) | What it does |

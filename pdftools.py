@@ -18,6 +18,7 @@ from pypdf import PdfWriter
 
 import merger
 from converter import ConvertError, _atomic_save, _open_fitz, _pages, unique_path
+from cancel import Cancelled, checkpoint, discard
 from i18n import _
 
 Say = Optional[Callable[[str], None]]
@@ -95,10 +96,15 @@ def split_pdf(pdf: str, out_root: str, mode: str, value: str = "",
         target = unique_path(os.path.join(out_root, stem + _("_bolunmus")))
         os.makedirs(target)
     outs = []
-    for i, (suffix, idx) in enumerate(jobs):
-        if say:
-            say(_("{name}: parça {i}/{n}").format(name=Path(pdf).name, i=i + 1, n=len(jobs)))
-        outs.append(_write_pages(reader, idx, os.path.join(target, f"{stem}_{suffix}.pdf")))
+    try:
+        for i, (suffix, idx) in enumerate(jobs):
+            checkpoint()
+            if say:
+                say(_("{name}: parça {i}/{n}").format(name=Path(pdf).name, i=i + 1, n=len(jobs)))
+            outs.append(_write_pages(reader, idx, os.path.join(target, f"{stem}_{suffix}.pdf")))
+    except Cancelled:
+        discard(outs, target if target != out_root else None)  # kendi açtığı klasörü sil
+        raise
     return outs
 
 
@@ -238,6 +244,7 @@ def stamp_pdf(pdf: str, out_dir: str, *, watermark: Optional[dict] = None,
         pages = _pages(doc, ranges)
         total = len(doc)
         for i in pages:
+            checkpoint()
             page = doc[i]
             r = page.rect  # görünen (döndürülmüş) dikdörtgen
             if watermark:
@@ -298,6 +305,7 @@ def ocr_pdf(pdf: str, out_dir: str, lang: str = "eng", dpi: int = 300, output: s
     try:
         pages = _pages(src, ranges)
         for k, i in enumerate(pages):
+            checkpoint()
             if say:
                 say(_("{name}: OCR sayfa {i}/{n}").format(name=Path(pdf).name, i=k + 1, n=len(pages)))
             pix = src[i].get_pixmap(dpi=dpi)
