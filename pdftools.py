@@ -152,6 +152,9 @@ LEVELS = {
 }
 
 
+MIN_GAIN = 0.01  # en az %1 küçülmüyorsa yeni dosya bırakılmaz
+
+
 @dataclass
 class CompressResult:
     out: Optional[str]  # None: küçülmedi, dosya yazılmadı
@@ -175,7 +178,7 @@ def compress_pdf(pdf: str, out_dir: str, level: str = "medium",
     finally:
         doc.close()
     after = os.path.getsize(out)
-    if after >= before:
+    if after > before * (1 - MIN_GAIN):  # %1'den az kazanç: dosya yazmaya değmez
         os.remove(out)
         return CompressResult(None, before, after)
     return CompressResult(out, before, after)

@@ -95,6 +95,9 @@ class CompressTab(BatchTab):
         r = pdftools.compress_pdf(path, out_dir, ctx["level"], pw)
         name = Path(path).name
         if r.out is None:
+            if ctx["level"] == "light":  # Hafif düzey yalnız yapıyı temizler; taranmışlarda kazanç olmaz
+                return [], _("{name}: küçülmedi ({size}), yeni dosya yazılmadı. 'Hafif' bu dosyada kazandırmıyor; "
+                             "'Orta' düzeyini deneyin.").format(name=name, size=human_size(r.before))
             return [], _("{name}: küçülmedi ({size}), yeni dosya yazılmadı.").format(name=name, size=human_size(r.before))
         pct = 100 * (1 - r.after / r.before)
         return [r.out], _("{name}: {before} → {after} (%{pct} küçüldü)").format(

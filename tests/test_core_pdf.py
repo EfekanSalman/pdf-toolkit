@@ -89,3 +89,19 @@ def test_outputs_never_overwrite(make_pdf, out):
     second = pdftools.compress_pdf(f, out, "strong")
     if first.out and second.out:
         assert first.out != second.out
+
+
+def test_light_compress_on_a_scan_writes_nothing(tmp_path, out):
+    """Hafif düzey taramalarda ~%0 kazandırır: bunun için yeni dosya bırakılmaz."""
+    import io
+    from PIL import Image
+    im = Image.effect_noise((1200, 1600), 60).convert("L")
+    buf = io.BytesIO()
+    im.save(buf, "JPEG", quality=90)
+    doc = pymupdf.open()
+    doc.new_page(width=595, height=842).insert_image(pymupdf.Rect(0, 0, 595, 842), stream=buf.getvalue())
+    src = str(tmp_path / "scan.pdf")
+    doc.save(src)
+    r = pdftools.compress_pdf(src, out, "light")
+    assert r.out is None and os.listdir(out) == []
+    assert pdftools.compress_pdf(src, out, "medium").out  # Orta düzey gerçekten küçültür

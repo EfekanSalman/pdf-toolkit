@@ -1,0 +1,46 @@
+# Copyright (C) 2026 Efekan Salman
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""Komut satırı aracının (cli.py) ve sıkıştırma ipucunun çevirileri."""
+EN = {
+    "PDF Araçları": "PDF Toolkit",
+    "çıktı klasörü (varsayılan: kaynağın yanı)": "output folder (default: next to the source)",
+    "kaynak PDF şifresi": "password of the source PDF",
+    "PDF'leri birleştir": "merge PDFs",
+    "her dosya için yer imi ekle": "add a bookmark for each file",
+    "böl": "split",
+    "sıkıştır": "compress",
+    "resim (PNG/JPG/WebP) küçült": "shrink images (PNG/JPG/WebP)",
+    "hedef yoksa kalite; hedef varsa kalite tabanı (altına inmez)": "quality; with a target size, the minimum quality",
+    "en uzun kenar px (0 = olduğu gibi)": "longest side in px (0 = unchanged)",
+    "hedef boyut MB (0 = yok)": "target size in MB (0 = none)",
+    "PNG renk sayısını azalt": "reduce the number of PNG colors",
+    "hedefte çözünürlüğü koru, kaliteyi düşür (varsayılan: kaliteyi koru)":
+        "with a target size, keep resolution and lower quality (default: keep quality)",
+    "şifre koy": "add a password",
+    "şifreyi kaldır": "remove the password",
+    "taranmış PDF'i metne çevir": "turn a scanned PDF into text (OCR)",
+    "PDF'i dönüştür": "convert the PDF",
+    "PDF'i resme çevir": "convert the PDF to images",
+    "karart (metni kalıcı siler)": "redact (removes the text permanently)",
+    "virgülle ayrılmış kelimeler": "comma-separated words",
+    "tc,iban,phone,email,card": "tc,iban,phone,email,card",
+    "gizli bilgileri temizle (PDF + fotoğraf)": "clean hidden information (PDF + photos)",
+    "fotoğraflarda sadece konumu sil": "for photos, remove only the location",
+    "Word / Excel / PowerPoint → PDF": "Word / Excel / PowerPoint → PDF",
+    "iki PDF'i karşılaştır": "compare two PDFs",
+    "Gezgin sağ tık menüsü": "Explorer right-click menu",
+    "arayüzü aç": "open the interface",
+    "Sağ tık menüsü eklendi.": "Right-click menu added.",
+    "{n} menü öğesi kaldırıldı.": "{n} menu item(s) removed.",
+    "kurulu": "installed",
+    "kurulu değil": "not installed",
+    "{n} sayfa -> {out}": "{n} page(s) -> {out}",
+    "Fark yok.": "No differences.",
+    "{f}: {before} -> {after} bayt": "{f}: {before} -> {after} bytes",
+    " (küçülmedi, yazılmadı)": " (not smaller, not written)",
+    "{f}: {n} yer karartıldı": "{f}: {n} place(s) redacted",
+    "HATA {f}: {why}": "ERROR {f}: {why}",
+    # sıkıştırma ipucu (arayüz)
+    "{name}: küçülmedi ({size}), yeni dosya yazılmadı. 'Hafif' bu dosyada kazandırmıyor; 'Orta' düzeyini deneyin.":
+        "{name}: not smaller ({size}), no new file written. 'Light' gains nothing on this file; try 'Medium'.",
+}
