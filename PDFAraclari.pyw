@@ -13,17 +13,26 @@ for _name in ("stdout", "stderr"):
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-try:
-    import app
 
-    app.run(sys.argv[1:])
-except Exception:
+
+def main():
     try:
-        import tkinter as tk
-        from tkinter import messagebox
+        import app
 
-        root = tk.Tk()
-        root.withdraw()
-        messagebox.showerror("PDF Araçları açılamadı / PDF Toolkit could not start", traceback.format_exc()[-1800:])
+        app.run(sys.argv[1:])
     except Exception:
-        pass
+        try:
+            import tkinter as tk
+            from tkinter import messagebox
+
+            root = tk.Tk()
+            root.withdraw()
+            messagebox.showerror("PDF Araçları açılamadı / PDF Toolkit could not start", traceback.format_exc()[-1800:])
+        except Exception:
+            pass
+
+
+# Koruma şart: sayfa işleri için açılan yardımcı süreçler bu dosyayı içe aktarır,
+# uygulamanın ikinci kez açılmasını bu koşul engeller.
+if __name__ == "__main__":
+    main()

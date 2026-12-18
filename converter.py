@@ -18,6 +18,7 @@ from typing import Callable, Optional, Sequence
 from errors import explain
 import merger
 from cancel import Cancelled, checkpoint, discard
+import parallel
 from i18n import _
 
 
@@ -128,6 +129,19 @@ def pdf_to_docx(pdf: str, out_dir: str, password: Optional[str] = None,
 
 
 # ---------------- PDF -> Resim ----------------
+def _render_parallel(pdf, password, plan, dpi) -> bool:
+    """Sayfaları çok işlemcili resme çevirir; yapılamadıysa False (sırayla yapılır)."""
+    if not parallel.usable(len(plan)):
+        return False
+    try:
+        jobs = [(pdf, password, part, dpi) for part in parallel.chunks(plan)]
+        for _done in parallel.map_ordered(parallel.render_pages, jobs):
+            pass
+        return True
+    except parallel.BrokenProcessPool:
+        parallel.reset()
+        return False
+
 def pdf_to_images(pdf: str, out_dir: str, fmt: str = "png", dpi: int = 150,
                   password: Optional[str] = None, ranges: Optional[str] = None) -> list[str]:
     fmt = fmt.lower().lstrip(".")
@@ -142,15 +156,16 @@ def pdf_to_images(pdf: str, out_dir: str, fmt: str = "png", dpi: int = 150,
         if len(pages) > 1:
             target = unique_path(os.path.join(out_dir, Path(pdf).stem + _("_sayfalar")))
             os.makedirs(target)
-        outs = []
+        plan = []  # (sayfa, çıktı yolu); adlar burada, sırayla belirlenir
+        for idx in pages:
+            name = _("{stem}_sayfa{num}").format(stem=Path(pdf).stem, num=f"{idx + 1:0{width}d}")
+            plan.append((idx, unique_path(os.path.join(target, f"{name}.{fmt}"))))
+        outs = [o for _i, o in plan]
         try:
-            for idx in pages:
-                checkpoint()
-                pix = doc[idx].get_pixmap(dpi=dpi, alpha=False)
-                name = _("{stem}_sayfa{num}").format(stem=Path(pdf).stem, num=f"{idx + 1:0{width}d}")
-                out = unique_path(os.path.join(target, f"{name}.{fmt}"))
-                pix.save(out)
-                outs.append(out)
+            if not _render_parallel(pdf, password, plan, dpi):
+                for idx, out in plan:
+                    checkpoint()
+                    parallel.save_pixmap(doc[idx].get_pixmap(dpi=dpi, alpha=False), out)
         except Cancelled:
             discard(outs, target if target != out_dir else None)
             raise

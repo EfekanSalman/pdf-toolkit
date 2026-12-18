@@ -19,6 +19,7 @@ from pypdf import PdfWriter
 import merger
 from converter import ConvertError, _atomic_save, _open_fitz, _pages, unique_path
 from cancel import Cancelled, checkpoint, discard
+import parallel
 from i18n import _
 
 Say = Optional[Callable[[str], None]]
@@ -288,6 +289,24 @@ def ocr_languages() -> list[str]:
     return sorted(f[:-12] for f in os.listdir(d) if f.endswith(".traineddata") and f != "osd.traineddata")
 
 
+def _ocr_parallel(pdf, password, pages, dpi, lang, td, say):
+    """Sayfaları birden çok işlemcide OCR'lar (OCR yavaştır: 2 sayfa bile kazandırır).
+    Yapılamadıysa None döner."""
+    if parallel.workers() < 2 or len(pages) < 2:
+        return None
+    try:
+        out = []
+        jobs = [(pdf, password, i, dpi, lang, td) for i in pages]
+        for data in parallel.map_ordered(parallel.ocr_page, jobs):
+            out.append(data)
+            if say:
+                say(_("{name}: OCR sayfa {i}/{n}").format(name=Path(pdf).name, i=len(out), n=len(pages)))
+        return out
+    except parallel.BrokenProcessPool:
+        parallel.reset()
+        return None
+
+
 def ocr_pdf(pdf: str, out_dir: str, lang: str = "eng", dpi: int = 300, output: str = "pdf",
             password: Optional[str] = None, ranges: str = "", say: Say = None) -> str:
     """output: 'pdf' (aranabilir PDF), 'docx' (metin odaklı Word), 'txt'."""
@@ -304,12 +323,15 @@ def ocr_pdf(pdf: str, out_dir: str, lang: str = "eng", dpi: int = 300, output: s
     result = pymupdf.open()
     try:
         pages = _pages(src, ranges)
-        for k, i in enumerate(pages):
-            checkpoint()
-            if say:
-                say(_("{name}: OCR sayfa {i}/{n}").format(name=Path(pdf).name, i=k + 1, n=len(pages)))
-            pix = src[i].get_pixmap(dpi=dpi)
-            data = pix.pdfocr_tobytes(language=lang, tessdata=td)
+        datas = _ocr_parallel(pdf, password, pages, dpi, lang, td, say)
+        if datas is None:  # tek süreçte, sırayla
+            datas = []
+            for k, i in enumerate(pages):
+                checkpoint()
+                if say:
+                    say(_("{name}: OCR sayfa {i}/{n}").format(name=Path(pdf).name, i=k + 1, n=len(pages)))
+                datas.append(src[i].get_pixmap(dpi=dpi).pdfocr_tobytes(language=lang, tessdata=td))
+        for data in datas:
             with pymupdf.open("pdf", data) as one:
                 result.insert_pdf(one)
         stem = Path(pdf).stem

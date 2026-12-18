@@ -19,6 +19,7 @@ from tkinterdnd2 import DND_FILES
 import converter
 import merger
 from errors import explain, password_prompt
+import parallel
 from i18n import _
 from ui_common import DropZone, on_theme, pal
 
@@ -40,6 +41,8 @@ class PageEditorTab(ttk.Frame):
         self.base: dict = {}            # (src, idx) -> PIL.Image (yüklenmiş küçük resim)
         self.photos: dict = {}          # (src, idx, rot) -> PhotoImage
         self.todo: list[tuple[int, int]] = []
+        self._gen = 0                    # her _reset'te artar; eski işlerin sonuçları atılır
+        self._jobs: list = []            # çalışan küçük resim işleri: (nesil, kaynak, gelecek, sayfalar)
         self.cols = 1
         self.drag = None
         self.ghost = None
@@ -140,6 +143,8 @@ class PageEditorTab(ttk.Frame):
         self.base.clear()
         self.photos.clear()
         self.todo.clear()
+        self._gen += 1
+        self._jobs.clear()
         self.last = None
         self.dirty = False
 
@@ -168,22 +173,68 @@ class PageEditorTab(ttk.Frame):
 
     # ---------- küçük resimler (tembel) ----------
     def _pump(self):
-        batch = 0
-        while self.todo and batch < 6:
-            si, idx = self.todo.pop(0)
+        """Eksik küçük resimleri üretir: çok sayfalıysa arka plandaki süreçlerde (arayüz donmaz),
+        azsa hemen."""
+        by_src: dict = {}
+        for si, idx in self.todo:
             if si < len(self.sources) and (si, idx) not in self.base:
+                by_src.setdefault(si, []).append(idx)
+        self.todo.clear()
+        for si, idxs in by_src.items():
+            src = self.sources[si]
+            if parallel.usable(len(idxs)):
                 try:
-                    pg = self.sources[si]["doc"][idx]
-                    z = min(THUMB_W / pg.rect.width, THUMB_H / pg.rect.height)
-                    pix = pg.get_pixmap(matrix=pymupdf.Matrix(z, z), alpha=False)
-                    self.base[(si, idx)] = Image.frombytes("RGB", (pix.width, pix.height), pix.samples)
+                    for part in parallel.chunks(idxs):
+                        fut = parallel.pool().submit(parallel.thumb_pages,
+                                                     (src["path"], src["pw"], part, THUMB_W, THUMB_H))
+                        self._jobs.append((self._gen, si, fut, part))
+                    continue
                 except Exception:
-                    self.base[(si, idx)] = Image.new("RGB", (THUMB_W, THUMB_H), "#cccccc")
-            batch += 1
-        if batch:
+                    parallel.reset()
+            for idx in idxs:
+                self._render_here(si, idx)
+        if by_src:
             self.redraw()
-        if self.todo:
-            self.after(8, self._pump)
+        if self._jobs:
+            self.after(50, self._collect)
+
+    def _render_here(self, si: int, idx: int):
+        try:
+            pg = self.sources[si]["doc"][idx]
+            z = min(THUMB_W / pg.rect.width, THUMB_H / pg.rect.height)
+            pix = pg.get_pixmap(matrix=pymupdf.Matrix(z, z), alpha=False)
+            self.base[(si, idx)] = Image.frombytes("RGB", (pix.width, pix.height), pix.samples)
+        except Exception:
+            self.base[(si, idx)] = Image.new("RGB", (THUMB_W, THUMB_H), "#cccccc")
+
+    def _collect(self):
+        """Biten arka plan işlerini alır; hepsini tek seferde çizer."""
+        if not self.winfo_exists():
+            return
+        got, rest = False, []
+        for gen, si, fut, part in self._jobs:
+            if gen != self._gen:
+                continue                       # PDF kapatılmış/değişmiş: sonucu at
+            if not fut.done():
+                rest.append((gen, si, fut, part))
+                continue
+            try:
+                for idx, w, h, data in fut.result():
+                    if data is None:
+                        self.base[(si, idx)] = Image.new("RGB", (THUMB_W, THUMB_H), "#cccccc")
+                    else:
+                        self.base[(si, idx)] = Image.frombytes("RGB", (w, h), data)
+            except Exception:                  # süreç havuzu bozuldu: bu parçayı burada üret
+                parallel.reset()
+                for idx in part:
+                    if si < len(self.sources):
+                        self._render_here(si, idx)
+            got = True
+        self._jobs = rest
+        if got:
+            self.redraw()
+        if rest:
+            self.after(50, self._collect)
 
     def _photo(self, pg):
         key = (pg["src"], pg["idx"], pg["rot"])

@@ -17,6 +17,7 @@ from tkinter import messagebox, ttk
 from tkinterdnd2 import TkinterDnD
 
 import i18n
+import parallel
 import shell_integration
 from convert_tab import ConvertTab
 from editor_tab import PageEditorTab
@@ -312,6 +313,7 @@ class App(TkinterDnD.Tk):
         super().__init__()
         self.settings = load_settings()
         self.title(_("PDF Araçları"))
+        self._housekeeping()
         self.geometry(self.settings.get("geometry") or "1240x860")
         self.minsize(1080, 700)
         try:
@@ -390,6 +392,8 @@ class App(TkinterDnD.Tk):
         self.tool_title.configure(text=title)
         self.tool_desc.configure(text=desc)
         self.sidebar.select(key)
+        if key in ("editor", "convert", "ocr"):   # sayfa işleri yoğun: süreçleri önceden hazırla
+            self.after(200, parallel.warm)
 
     def set_visible(self, keys: list[str]):
         self.visible = [k for k in TOOLS if k in keys]
@@ -447,11 +451,17 @@ class App(TkinterDnD.Tk):
         subprocess.Popen([shell_integration.gui_python(), str(shell_integration.LAUNCHER)],
                          cwd=str(shell_integration.ROOT))
 
+    def _housekeeping(self):
+        """Kullanılmayan işlemci havuzunu kapatır (boşta bellek tutmasın)."""
+        parallel.idle_shutdown(90)
+        self.after(30000, self._housekeeping)
+
     def on_close(self):
         w = self.tabs.get("watch")
         if w is not None and w.stop_ev:
             w.stop_ev.set()
         self.persist()
+        parallel.shutdown()
         self.destroy()
 
     # ----- dışarıdan (sağ tık / komut satırı) açma -----
