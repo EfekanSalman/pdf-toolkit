@@ -19,6 +19,7 @@ from typing import Optional
 from tkinterdnd2 import DND_FILES
 
 import merger
+from errors import for_file, password_prompt
 from i18n import _
 from ui_common import DragReorderMixin, DropZone, human_size, row_tag, style_tree
 
@@ -164,8 +165,8 @@ class BatchTab(DragReorderMixin, ttk.Frame):
                 try:
                     total = merger.page_count(path, pw)
                     break
-                except merger.PasswordRequired:
-                    pw = simpledialog.askstring(_("Şifreli PDF"), _("'{name}' için şifre:").format(name=Path(path).name),
+                except merger.PasswordRequired as pwe:
+                    pw = simpledialog.askstring(_("Şifreli PDF"), password_prompt(pwe, Path(path).name),
                                                 show="*", parent=self)
                     if pw is None:
                         return
@@ -258,7 +259,7 @@ class BatchTab(DragReorderMixin, ttk.Frame):
                     if note:
                         notes.append(note)
                 except Exception as e:
-                    errors.append(f"{Path(p).name}: {e}")
+                    errors.append(for_file(e, Path(p).name))
                 self.q.put(("p", i + 1))
             self.q.put(("done", (results, errors, notes)))
 

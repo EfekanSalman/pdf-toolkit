@@ -19,6 +19,7 @@ from tkinterdnd2 import DND_FILES
 import converter
 import merger
 import pdftools
+from errors import explain, password_prompt
 from i18n import _
 from ui_common import DropZone, on_theme, pal
 
@@ -213,8 +214,8 @@ class SignTab(ttk.Frame):
             try:
                 n = merger.page_count(path, pw)
                 break
-            except merger.PasswordRequired:
-                pw = simpledialog.askstring(_("Şifreli PDF"), _("'{name}' için şifre:").format(name=Path(path).name), show="*", parent=self)
+            except merger.PasswordRequired as pwe:
+                pw = simpledialog.askstring(_("Şifreli PDF"), password_prompt(pwe, Path(path).name), show="*", parent=self)
                 if pw is None:
                     return
             except merger.MergeError as e:
@@ -332,7 +333,7 @@ class SignTab(ttk.Frame):
             out = pdftools.add_image(self.pdf, out_dir, self.sig_png, self.center,
                                      self.width_pct.get() / 100, pages, self.pw)
         except Exception as e:
-            messagebox.showerror(_("Hata"), str(e))
+            messagebox.showerror(_("Hata"), explain(e, Path(self.pdf).name))
             return
         finally:
             self.configure(cursor="")

@@ -16,15 +16,19 @@ from typing import Callable, Optional, Sequence
 from pypdf import PdfReader, PdfWriter
 from pypdf.errors import PdfReadError
 
+from errors import explain
 from i18n import _
 
 
 class PasswordRequired(Exception):
     """Şifreli PDF için şifre gerekli ya da yanlış."""
 
-    def __init__(self, path: str):
-        super().__init__(_("Şifre gerekli: {path}").format(path=path))
+    def __init__(self, path: str, wrong: bool = False):
+        name = Path(path).name
+        super().__init__(_("'{name}' için parola yanlış.").format(name=name) if wrong
+                         else _("'{name}' şifreli: parola gerekli.").format(name=name))
         self.path = path
+        self.wrong = wrong  # True: bir parola girildi ama tutmadı
 
 
 class MergeError(Exception):
@@ -35,12 +39,14 @@ def open_pdf(path: str, password: Optional[str] = None) -> PdfReader:
     """PDF'i açar; şifreliyse çözer. Başarısızsa PasswordRequired/MergeError."""
     try:
         reader = PdfReader(path)
-    except (PdfReadError, OSError, ValueError) as e:
-        raise MergeError(_("'{name}' açılamadı: {e}").format(name=Path(path).name, e=e)) from e
+    except FileNotFoundError as e:
+        raise MergeError(_("'{name}' bulunamadı (taşınmış ya da silinmiş olabilir).").format(name=Path(path).name)) from e
+    except Exception as e:  # pypdf bozuk dosyalarda çok çeşitli hatalar atar
+        raise MergeError(explain(e, Path(path).name)) from e
     if reader.is_encrypted:
         # Boş kullanıcı şifresiyle açılanlar da olur.
         if not reader.decrypt(password or ""):
-            raise PasswordRequired(path)
+            raise PasswordRequired(path, wrong=bool(password))
     return reader
 
 
@@ -122,12 +128,17 @@ def merge_pdfs(
                 import_outline=True,
             )
         except Exception as e:  # pypdf çeşitli iç hatalar atabilir
-            raise MergeError(_("'{name}' eklenemedi: {e}").format(name=Path(p).name, e=e)) from e
+            raise MergeError(_("'{name}' eklenemedi: {why}").format(name=Path(p).name, why=explain(e))) from e
         if progress:
             progress(i + 1, total)
 
     out_dir = os.path.dirname(os.path.abspath(output)) or "."
-    fd, tmp = tempfile.mkstemp(suffix=".pdf.tmp", dir=out_dir)
+    if not os.path.isdir(out_dir):
+        raise MergeError(_("Kayıt klasörü bulunamadı: {dir}").format(dir=out_dir))
+    try:
+        fd, tmp = tempfile.mkstemp(suffix=".pdf.tmp", dir=out_dir)
+    except OSError as e:
+        raise MergeError(_("'{dir}' klasörüne yazılamadı: {why}").format(dir=out_dir, why=explain(e))) from e
     try:
         with os.fdopen(fd, "wb") as f:
             writer.write(f)

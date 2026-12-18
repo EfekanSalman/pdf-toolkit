@@ -70,6 +70,16 @@ python cli.py shell install   # / uninstall / status
 ## OCR için
 `winget install UB-Mannheim.TesseractOCR` (Türkçe için kurulumda "Turkish" dil verisini seçin).
 
+## Geliştirme
+
+```
+python -m pip install -r requirements.txt -r requirements-dev.txt
+python -m pytest
+```
+
+Testler kendi küçük PDF'lerini üretir; ayarlarınıza ya da kayıt defterine dokunmaz, ayrıca her arayüz metninin
+İngilizcesi olup olmadığını da denetler. Her gönderimde GitHub üzerinde otomatik çalışır.
+
 ## Lisans
 Copyright (C) 2026 Efekan Salman
 

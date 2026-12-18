@@ -73,6 +73,16 @@ python cli.py shell install   # / uninstall / status
 ## OCR
 `winget install UB-Mannheim.TesseractOCR` (select the language data you need during setup, e.g. "Turkish").
 
+## Development
+
+```
+python -m pip install -r requirements.txt -r requirements-dev.txt
+python -m pytest
+```
+
+The tests build their own small PDFs, never touch your settings or the registry, and also check that every
+interface string has an English translation. They run automatically on GitHub for every push.
+
 ## License
 Copyright (C) 2026 Efekan Salman
 

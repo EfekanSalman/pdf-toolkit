@@ -14,6 +14,7 @@ from tkinter import filedialog, messagebox, simpledialog, ttk
 from tkinterdnd2 import DND_FILES
 
 import merger
+from errors import explain, password_prompt
 from i18n import _
 from ui_common import DragReorderMixin, DropZone, human_size, row_tag, style_tree
 
@@ -147,9 +148,9 @@ class MergeTab(DragReorderMixin, ttk.Frame):
             try:
                 n = merger.page_count(path, pw)
                 break
-            except merger.PasswordRequired:
+            except merger.PasswordRequired as pwe:
                 pw = simpledialog.askstring(
-                    _("Şifreli PDF"), _("'{name}' için şifre:").format(name=Path(path).name), show="*", parent=self
+                    _("Şifreli PDF"), password_prompt(pwe, Path(path).name), show="*", parent=self
                 )
                 if pw is None:
                     return False
@@ -295,7 +296,7 @@ class MergeTab(DragReorderMixin, ttk.Frame):
                 )
                 self.q.put(("ok", (out, n)))
             except Exception as e:
-                self.q.put(("err", str(e)))
+                self.q.put(("err", explain(e)))
 
         threading.Thread(target=work, daemon=True).start()
         self.after(80, self._poll)

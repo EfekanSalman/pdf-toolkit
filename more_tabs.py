@@ -17,6 +17,7 @@ from tkinterdnd2 import DND_FILES
 
 import extra_tools as X
 import merger
+from errors import explain, for_file, password_prompt
 from i18n import _
 from ui_common import DropZone, on_theme, pal, row_tag, style_tree
 
@@ -28,8 +29,8 @@ def open_pdf_dialog(parent, path: str):
     while True:
         try:
             return path, pw, merger.page_count(path, pw)
-        except merger.PasswordRequired:
-            pw = simpledialog.askstring(_("Şifreli PDF"), _("'{name}' için şifre:").format(name=Path(path).name),
+        except merger.PasswordRequired as pwe:
+            pw = simpledialog.askstring(_("Şifreli PDF"), password_prompt(pwe, Path(path).name),
                                       show="*", parent=parent)
             if pw is None:
                 return None
@@ -261,7 +262,7 @@ class FormTab(ttk.Frame):
         try:
             fields = X.read_form(res[0], res[1])
         except Exception as e:
-            messagebox.showerror(_("Hata"), str(e))
+            messagebox.showerror(_("Hata"), explain(e, Path(res[0]).name))
             return
         self.pdf = res
         self.file_lbl.configure(text=_("{name}  •  {n} sayfa  •  {fields} alan").format(
@@ -776,6 +777,6 @@ class WatchTab(ttk.Frame):
                     outs = fn(p, out)
                     self.q.put(f"✓ {name} → {', '.join(Path(o).name for o in outs) if outs else _('değişiklik gerekmedi')}")
                 except Exception as e:
-                    self.q.put(f"✗ {name}: {e}")
+                    self.q.put("✗ " + for_file(e, name))
             last = now
             stop.wait(2.0)

@@ -18,6 +18,7 @@ from tkinterdnd2 import DND_FILES
 
 import converter
 import merger
+from errors import explain, password_prompt
 from i18n import _
 from ui_common import DropZone, on_theme, pal
 
@@ -149,8 +150,8 @@ class PageEditorTab(ttk.Frame):
                 reader = merger.open_pdf(path, pw)
                 doc = converter._open_fitz(path, pw)
                 break
-            except merger.PasswordRequired:
-                pw = simpledialog.askstring(_("Şifreli PDF"), _("'{name}' için şifre:").format(name=Path(path).name),
+            except merger.PasswordRequired as pwe:
+                pw = simpledialog.askstring(_("Şifreli PDF"), password_prompt(pwe, Path(path).name),
                                             show="*", parent=self)
                 if pw is None:
                     return
@@ -454,7 +455,7 @@ class PageEditorTab(ttk.Frame):
                 raise RuntimeError(_("Doğrulama başarısız: sayfa sayısı tutmuyor."))
             os.replace(tmp, out)
         except Exception as e:
-            messagebox.showerror(_("Hata"), str(e))
+            messagebox.showerror(_("Hata"), explain(e))
             return
         finally:
             self.configure(cursor="")

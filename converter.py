@@ -15,6 +15,7 @@ import tempfile
 from pathlib import Path
 from typing import Callable, Optional, Sequence
 
+from errors import explain
 import merger
 from i18n import _
 
@@ -63,11 +64,13 @@ def _open_fitz(pdf: str, password: Optional[str]):
 
     try:
         doc = pymupdf.open(pdf)
+    except FileNotFoundError as e:
+        raise ConvertError(_("'{name}' bulunamadı (taşınmış ya da silinmiş olabilir).").format(name=Path(pdf).name)) from e
     except Exception as e:
-        raise ConvertError(_("'{name}' açılamadı: {e}").format(name=Path(pdf).name, e=e)) from e
+        raise ConvertError(explain(e, Path(pdf).name)) from e
     if doc.needs_pass and not doc.authenticate(password or ""):
         doc.close()
-        raise merger.PasswordRequired(pdf)
+        raise merger.PasswordRequired(pdf, wrong=bool(password))
     return doc
 
 
@@ -80,8 +83,14 @@ def _pages(doc, ranges: Optional[str]) -> list[int]:
 
 def _atomic_save(write: Callable[[str], None], out: str) -> str:
     """Önce geçici dosyaya yazar, başarılıysa yerine koyar (yarım dosya kalmaz)."""
+    out_dir = os.path.dirname(out) or "."
+    if not os.path.isdir(out_dir):
+        raise ConvertError(_("Kayıt klasörü bulunamadı: {dir}").format(dir=out_dir))
     out = unique_path(out)
-    fd, tmp = tempfile.mkstemp(suffix=Path(out).suffix + ".tmp", dir=os.path.dirname(out) or ".")
+    try:
+        fd, tmp = tempfile.mkstemp(suffix=Path(out).suffix + ".tmp", dir=out_dir)
+    except OSError as e:
+        raise ConvertError(_("'{dir}' klasörüne yazılamadı: {why}").format(dir=out_dir, why=explain(e))) from e
     os.close(fd)
     try:
         write(tmp)

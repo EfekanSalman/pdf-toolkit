@@ -15,6 +15,7 @@ from tkinterdnd2 import DND_FILES
 
 import converter
 import merger
+from errors import explain, for_file, password_prompt
 from i18n import _
 from ui_common import DragReorderMixin, DropZone, row_tag, style_tree
 
@@ -202,8 +203,8 @@ class ConvertTab(DragReorderMixin, ttk.Frame):
                 try:
                     total = merger.page_count(path, pw)
                     break
-                except merger.PasswordRequired:
-                    pw = simpledialog.askstring(_("Şifreli PDF"), _("'{name}' için şifre:").format(name=Path(path).name),
+                except merger.PasswordRequired as pwe:
+                    pw = simpledialog.askstring(_("Şifreli PDF"), password_prompt(pwe, Path(path).name),
                                                 show="*", parent=self)
                     if pw is None:
                         return
@@ -291,7 +292,7 @@ class ConvertTab(DragReorderMixin, ttk.Frame):
                 try:
                     results.append(converter.images_to_pdf(paths, img_pdf_out))
                 except Exception as e:
-                    errors.append(str(e))
+                    errors.append(explain(e))
                 self.q.put(("p", 1))
             else:
                 for i, (p, out_dir) in enumerate(jobs):
@@ -309,7 +310,7 @@ class ConvertTab(DragReorderMixin, ttk.Frame):
                         elif key == "heic2jpg":
                             results.append(converter.heic_to_jpg(p, out_dir))
                     except Exception as e:
-                        errors.append(f"{Path(p).name}: {e}")
+                        errors.append(for_file(e, Path(p).name))
                     self.q.put(("p", i + 1))
             self.q.put(("done", (results, errors)))
 
